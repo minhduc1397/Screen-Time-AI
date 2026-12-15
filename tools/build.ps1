@@ -1,10 +1,14 @@
 # Dong goi Screen Time thanh 1 file: dist\ScreenTime-Setup.exe
+#   .\tools\build.ps1            -> ve icon + bien dich
+#   .\tools\build.ps1 -NoIcon    -> chi bien dich (dung icon co san trong assets\)
+param([switch]$NoIcon)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$assets = Join-Path $root 'assets'
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
-python -I (Join-Path $root 'make_icon.py') $root
-$ico = Join-Path $root 'icon.ico'
+if (-not $NoIcon) { python -I (Join-Path $root 'tools\make_icon.py') $assets }
+$ico = Join-Path $assets 'icon.ico'
 $out = Join-Path $dist 'ScreenTime-Setup.exe'
 Remove-Item $out -ErrorAction SilentlyContinue
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

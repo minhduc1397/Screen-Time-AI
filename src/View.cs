@@ -40,24 +40,24 @@ static class Fmt
     public static string HM(double t) { return Clock.Local(t).ToString("HH:mm"); }
     static void Split(double sec, out int h, out int m)
     {
-        sec = Math.Max(0, sec); h = (int)(sec / 3600); m = (int)Math.Round(sec % 3600 / 60);
+        sec = Math.Max(0, sec); h = (int)(sec / 3600); m = (int)Math.Round(sec % 3600 / 60, MidpointRounding.AwayFromZero);
         if (m == 60) { h++; m = 0; }
     }
     public static string Dur(double sec)
     {
-        if (sec < 60) return (int)Math.Round(Math.Max(0, sec)) + " giây";
+        if (sec < 60) return (int)Math.Round(Math.Max(0, sec), MidpointRounding.AwayFromZero) + " giây";
         int h, m; Split(sec, out h, out m);
         return h > 0 ? h + " giờ" + (m > 0 ? " " + m + " phút" : "") : m + " phút";
     }
     public static string Short(double sec)
     {
-        if (sec < 60) return (int)Math.Round(Math.Max(0, sec)) + "s";
+        if (sec < 60) return (int)Math.Round(Math.Max(0, sec), MidpointRounding.AwayFromZero) + "s";
         int h, m; Split(sec, out h, out m);
         return h > 0 ? h + "g " + m + "p" : m + "p";
     }
     public static string Compact(double sec)
     {
-        if (sec < 60) return (int)Math.Round(Math.Max(0, sec)) + "s";
+        if (sec < 60) return (int)Math.Round(Math.Max(0, sec), MidpointRounding.AwayFromZero) + "s";
         int h, m; Split(sec, out h, out m);
         return h > 0 ? h + "g" + m.ToString("00") : m + "p";
     }
@@ -146,7 +146,7 @@ class ReportView : Control
     const float HeadH = 88;
     int tab;                      // 0 = ngay, 1 = tuan
     DateTime date = DateTime.Today;
-    DayData day; WeekData week; bool loading; string status; bool trackerOn;
+    DayData day; WeekData week; bool loading, reloadAgain; string status; bool trackerOn;
     string expanded; bool allApps, allWeekApps, narrow;
     float scrollY, contentH;
     PointF mouse; Hit hover; bool dragging; float dragStartY, dragStartScroll;
@@ -189,8 +189,8 @@ class ReportView : Control
     // ------------------------------------------------------------------ du lieu
     public void Reload()
     {
-        if (loading) return;
-        loading = true;
+        if (loading) { reloadAgain = true; return; }
+        loading = true; reloadAgain = false;
         var d = date;
         Task.Factory.StartNew(() =>
         {
@@ -203,6 +203,7 @@ class ReportView : Control
             loading = false;
             if (t.Exception == null && d == date) { day = t.Result.Item1; week = t.Result.Item2; status = t.Result.Item3; trackerOn = t.Result.Item4; }
             Invalidate();
+            if (reloadAgain || d != date) Reload();
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
@@ -609,7 +610,7 @@ class ReportView : Control
             Fill(g, new RectangleF(bl, by, br - bl, 3), 1.5f, Theme.Track);
             Fill(g, new RectangleF(bl, by, Math.Max(3, (float)(a.T / max) * (br - bl)), 3), 1.5f, c);
             T(g, Fmt.Short(a.T), narrow ? fSmallB : fBodyB, Theme.Text, x0 + cw - 16, ry + (narrow ? 6 : 12), 0, 2);
-            T(g, total > 0 ? Math.Round(a.T / total * 100) + "%" : "", fTiny, Theme.Dim, x0 + cw - 16, ry + (narrow ? 22 : 32), 0, 2);
+            T(g, total > 0 ? Math.Round(a.T / total * 100, MidpointRounding.AwayFromZero) + "%" : "", fTiny, Theme.Dim, x0 + cw - 16, ry + (narrow ? 22 : 32), 0, 2);
             string akey = a.Key;
             AddHit(row, null, d != null ? (Action)(() => { expanded = expanded == akey ? null : akey; }) : null, key);
             ry += rowH;

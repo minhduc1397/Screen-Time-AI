@@ -133,7 +133,7 @@ class Tracker
         catch { }
     }
 
-    static void Append(Seg s)
+    internal static void Append(Seg s)
     {
         // tach doan qua nua dem thanh 2 ngay
         double a = s.S;
@@ -278,9 +278,9 @@ class Tracker
         lastFlush = now;
         try
         {
-            foreach (var s in pending) Append(s);
-            pending.Clear();
+            while (pending.Count > 0) { Append(pending[0]); pending.RemoveAt(0); }
             if (cur != null) File.WriteAllText(Paths.Current, cur.ToLine(), Utf8);
+            else if (File.Exists(Paths.Current)) File.Delete(Paths.Current);
             File.WriteAllText(Paths.RunCurrent, runStart.ToString("F1", CultureInfo.InvariantCulture) + "\t" + now.ToString("F1", CultureInfo.InvariantCulture), Utf8);
         }
         catch { }
@@ -366,7 +366,8 @@ class TrayApp : ApplicationContext
         tracker.Tick(); UpdateTip();
 
         SystemEvents.PowerModeChanged += OnPower;
-        SystemEvents.SessionEnding += (s, e) => Stop();
+        SystemEvents.SessionEnding += (s, e) => tracker.Flush(Clock.Now());   // Windows hoi tat may: ghi lai (co the bi huy)
+        SystemEvents.SessionEnded += (s, e) => Stop();                       // tat may / dang xuat that su
         Application.ApplicationExit += (s, e) => Stop();
     }
 

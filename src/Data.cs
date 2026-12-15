@@ -92,7 +92,7 @@ static class Store
     public static List<Pw> Power(DateTime fromLocal)
     {
         var list = new List<Pw>();
-        string q = "*[System[(EventID=12 or EventID=13 or EventID=41 or EventID=42 or EventID=107 or EventID=506 or EventID=507 or EventID=1 or EventID=6008)" +
+        string q = "*[System[(EventID=12 or EventID=13 or EventID=41 or EventID=42 or EventID=107 or EventID=506 or EventID=507 or EventID=1 or EventID=6008 or EventID=7001 or EventID=7002)" +
                    " and TimeCreated[@SystemTime>='" + fromLocal.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.000Z") + "']]]";
         try
         {
@@ -118,6 +118,7 @@ static class Store
         if (prov.EndsWith("Kernel-Power")) return id == 42 || id == 506 ? "sleep" : id == 107 || id == 507 ? "wake" : id == 41 ? "crash" : null;
         if (prov.EndsWith("Power-Troubleshooter") && id == 1) return "wake";
         if (prov == "EventLog" && id == 6008) return "crash";
+        if (prov.EndsWith("Winlogon")) return id == 7001 ? "logon" : id == 7002 ? "logoff" : null;
         return null;
     }
 
@@ -226,7 +227,10 @@ static class Store
         {
             double gs = runs[i - 1].E, ge = runs[i].S;
             if (ge - gs < 180 || ge < d.DS || gs > d.DE) continue;
-            bool off = power.Any(p => (p.Kind == "shutdown" || p.Kind == "sleep" || p.Kind == "crash") && p.T >= gs - 300 && p.T <= gs + 900);
+            // khoang trong hop le: may tat / ngu / dang xuat ngay luc bo ghi ngung,
+            // hoac may khoi dong lai trong khoang trong (mat dien, giu nut nguon, treo may)
+            bool off = power.Any(p => (p.Kind == "shutdown" || p.Kind == "sleep" || p.Kind == "logoff") && p.T >= gs - 300 && p.T <= gs + 900)
+                    || power.Any(p => (p.Kind == "boot" || p.Kind == "crash") && p.T > gs - 60 && p.T < ge + 60);
             if (!off) d.Gaps.Add(new Iv { S = gs, E = ge });
         }
         return d;

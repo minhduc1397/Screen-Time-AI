@@ -1,43 +1,88 @@
-# Screen Time cho Windows
+<p align="center"><img src="assets/icon.png" width="96" alt="Screen Time"></p>
 
-Ứng dụng nhỏ theo dõi **thời gian dùng máy tính** giống Screen Time trên iPhone: máy được mở lúc nào, dùng bao lâu, dùng app gì. Dữ liệu **chỉ lưu trên máy**, không gửi đi đâu.
+<h1 align="center">Screen Time cho Windows</h1>
 
-![icon](icon.png)
+<p align="center">Xem máy tính được mở lúc nào, dùng bao lâu, dùng app gì — giống Screen Time trên iPhone.<br>
+Một file cài duy nhất, chạy ngầm rất nhẹ, dữ liệu chỉ nằm trên máy.</p>
 
-## Cài đặt
+---
 
-1. Tải [`dist/ScreenTime-Setup.exe`](dist/ScreenTime-Setup.exe).
-2. Chạy file, bấm **Cài đặt**.
+## Tải và cài đặt
 
-App được cài vào `%LOCALAPPDATA%\Programs\ScreenTime`, tạo lối tắt trên Desktop và Start Menu, tự chạy ngầm khi mở máy (icon ở khay hệ thống, cạnh đồng hồ). Gỡ trong **Cài đặt → Ứng dụng → Screen Time**.
+1. Tải [**`dist/ScreenTime-Setup.exe`**](dist/ScreenTime-Setup.exe) (~900 KB).
+2. Chạy file → bấm **Cài đặt**.
 
-Không cần quyền admin, không cần cài thêm gì (dùng .NET Framework 4 có sẵn trong Windows 10/11).
+- Không cần quyền admin, không cần cài thêm gì (dùng .NET Framework 4 có sẵn trong Windows 10/11).
+- Cài vào `%LOCALAPPDATA%\Programs\ScreenTime`, tạo lối tắt trên Desktop và Start Menu, tự chạy ngầm khi mở máy.
+- Gỡ: **Cài đặt → Ứng dụng → Screen Time → Gỡ cài đặt**.
+- Cập nhật: chạy file Setup mới, bấm **Cập nhật** (giữ nguyên dữ liệu).
 
-## Tính năng
+## Cách dùng
 
-- **Dạng bảng nhỏ** (320px) nằm cố định ngay trên đồng hồ ở góc phải taskbar, giống bảng lịch của Windows: chỉ có nút tắt, Esc hoặc bấm ra ngoài là đóng, không hiện trong Alt+Tab hay taskbar; bình thường chỉ chạy ngầm.
-- **Tab Ngày**: tổng thời gian dùng (biểu đồ vòng theo loại), giờ mở máy, lần dùng gần nhất, thời gian máy bật, danh sách app kèm icon thật (bấm để xem từng phiên và tên cửa sổ), dòng thời gian các lần mở máy.
-- **Tab Tuần**: trung bình mỗi ngày, biểu đồ 7 ngày có đường trung bình, app dùng nhiều trong tuần.
-- **Chống dùng lén**: cảnh báo khi bộ ghi bị tắt trong lúc máy vẫn bật; lịch sử bật / tắt / ngủ của máy lấy từ nhật ký Windows nên vẫn có cả những ngày trước khi cài.
-- **Nhẹ**: bộ ghi chạy ngầm ưu tiên thấp, chế độ tiết kiệm điện (EcoQoS), khoảng 2 MB RAM.
+Bấm icon Screen Time ở khay hệ thống (cạnh đồng hồ) hoặc lối tắt trên Desktop → một bảng nhỏ hiện ngay trên đồng hồ.
 
-## Cấu trúc
+| Tab | Nội dung |
+|---|---|
+| **Ngày** | Tổng thời gian dùng (vòng tròn theo loại: học/làm việc, web, giải trí, game…), giờ mở máy, lần dùng gần nhất, máy đã bật bao lâu, số lần mở máy · danh sách app kèm icon (bấm vào app để xem từng phiên và tên cửa sổ) · các lần mở máy |
+| **Tuần** | Trung bình mỗi ngày, biểu đồ 7 ngày có đường trung bình (bấm cột để xem ngày đó), app dùng nhiều trong tuần |
+
+- Đổi ngày: nút **‹ ›** hoặc phím **← →**; bấm vào chữ ngày để về hôm nay.
+- Đóng: nút **✕**, phím **Esc** hoặc bấm ra ngoài. Bảng không hiện trong Alt+Tab / taskbar; bộ ghi vẫn chạy ngầm.
+- Chuột phải icon khay → **Tắt hẳn Screen Time** để ngừng ghi.
+
+### Chống dùng lén
+
+- Nếu Screen Time bị tắt (Task Manager) trong lúc máy vẫn bật, tab Ngày hiện cảnh báo đỏ kèm khoảng thời gian.
+- Không báo nhầm khi máy được tắt, cho ngủ, đăng xuất, mất điện hay khởi động lại.
+- Lịch sử bật / tắt / ngủ của máy lấy từ nhật ký Windows, nên có cả những ngày trước khi cài.
+
+### Giới hạn
+
+- Chỉ ghi tài khoản Windows đã cài app. Người dùng tài khoản khác trên cùng máy sẽ không được ghi.
+- Người có quyền admin vẫn có thể gỡ app hoặc xóa thư mục dữ liệu.
+
+## Nhẹ
+
+| | RAM | CPU |
+|---|---|---|
+| Bộ ghi chạy ngầm | ~2 MB | ~0,01% (ưu tiên thấp, chế độ tiết kiệm điện EcoQoS) |
+| Bảng xem (chỉ khi mở) | ~45 MB | 0 khi không thao tác |
+
+## Cấu trúc mã nguồn
+
+```
+src/
+  App.cs        Khởi động, cài đặt / gỡ cài đặt, đường dẫn
+  Tracker.cs    Bộ ghi chạy ngầm (2 giây/lần) + icon khay hệ thống
+  Data.cs       Đọc dữ liệu đã ghi + nhật ký bật/tắt máy của Windows
+  View.cs       Giao diện bảng (WinForms + GDI+ vẽ tay, kiểu Windows 11 sáng)
+tests/
+  Tests.cs      Kiểm tra tự động phần ghi / đọc dữ liệu (30 bài)
+tools/
+  build.ps1     Đóng gói thành dist/ScreenTime-Setup.exe
+  test.ps1      Chạy kiểm tra tự động
+  make_icon.py  Vẽ icon (assets/icon.ico, icon.png) bằng Python thuần
+assets/         Icon
+dist/           File cài đặt đã build
+```
+
+### Dữ liệu
+
+Lưu ở `%LOCALAPPDATA%\Programs\ScreenTime\data\`:
 
 | File | Nội dung |
 |---|---|
-| `src/App.cs` | Khởi động, cài đặt / gỡ cài đặt |
-| `src/Tracker.cs` | Bộ ghi chạy ngầm (2 giây/lần) + icon khay hệ thống |
-| `src/Data.cs` | Đọc dữ liệu đã ghi và nhật ký bật/tắt máy của Windows |
-| `src/View.cs` | Giao diện (vẽ tay bằng WinForms/GDI+, kiểu Windows 11 sáng) |
-| `make_icon.py` | Vẽ icon (`icon.ico`, `icon.png`) bằng Python thuần |
-| `build.ps1` | Đóng gói thành `dist/ScreenTime-Setup.exe` |
-
-Dữ liệu lưu ở `%LOCALAPPDATA%\Programs\ScreenTime\data\yyyy-MM-dd.tsv` (mỗi dòng: bắt đầu, kết thúc, trạng thái, loại, exe, tên app, tiêu đề cửa sổ).
+| `yyyy-MM-dd.tsv` | Mỗi dòng 1 đoạn: bắt đầu, kết thúc (giây Unix), trạng thái (`active` / `idle` / `locked`), loại, exe, tên app, tiêu đề cửa sổ |
+| `current.tsv` | Đoạn đang ghi (cập nhật mỗi 15 giây, dùng để phục hồi khi mất điện) |
+| `runs.tsv` | Các lần bộ ghi chạy (để phát hiện bị tắt) |
+| `apps.tsv` | Đường dẫn exe của từng app (để lấy icon) |
 
 ## Tự build
 
 ```powershell
-.\build.ps1
+.\tools\test.ps1          # chạy kiểm tra
+.\tools\build.ps1         # vẽ icon + build -> dist\ScreenTime-Setup.exe
+.\tools\build.ps1 -NoIcon # chỉ build, dùng icon có sẵn
 ```
 
-Cần Python 3 (chỉ để vẽ icon) và `csc.exe` của .NET Framework 4 (có sẵn trong Windows).
+Cần `csc.exe` của .NET Framework 4 (có sẵn trong Windows) và Python 3 (chỉ để vẽ lại icon).

@@ -19,15 +19,15 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Screen Time")]
 [assembly: AssemblyDescription("Screen Time")]
 [assembly: AssemblyCompany("Screen Time")]
-[assembly: AssemblyVersion("3.0.0.0")]
-[assembly: AssemblyFileVersion("3.0.0.0")]
+[assembly: AssemblyVersion("3.1.0.0")]
+[assembly: AssemblyFileVersion("3.1.0.0")]
 
 static class Paths
 {
     public static readonly string InstallDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "ScreenTime");
     public static readonly string ExePath = Path.Combine(InstallDir, "ScreenTime.exe");
-    public static readonly string DataDir = Path.Combine(InstallDir, "data");
+    public static readonly string DataDir = Environment.GetEnvironmentVariable("SCREENTIME_DATA") ?? Path.Combine(InstallDir, "data");
     public static string DayFile(DateTime d) { return Path.Combine(DataDir, d.ToString("yyyy-MM-dd") + ".tsv"); }
     public static string Current { get { return Path.Combine(DataDir, "current.tsv"); } }
     public static string Runs { get { return Path.Combine(DataDir, "runs.tsv"); } }
@@ -134,8 +134,13 @@ static class Program
             {
                 foreach (var p in Process.GetProcessesByName("ScreenTime"))
                     if (p.Id != Process.GetCurrentProcess().Id && p.MainWindowHandle != IntPtr.Zero)
+                    {
                         Native.ForceForeground(p.MainWindowHandle);
-                return;
+                        return;
+                    }
+                // bang cu dang dong do (vua bam ra ngoai): doi no dong han roi mo bang moi
+                try { if (!m.WaitOne(2000)) return; }
+                catch (AbandonedMutexException) { }
             }
             EnsureTracker();
             Application.Run(new MainForm());
@@ -209,7 +214,7 @@ static class Setup
         {
             k.SetValue("DisplayName", "Screen Time");
             k.SetValue("DisplayIcon", Paths.ExePath + ",0");
-            k.SetValue("DisplayVersion", "3.0");
+            k.SetValue("DisplayVersion", "3.1");
             k.SetValue("Publisher", "Screen Time");
             k.SetValue("InstallLocation", Paths.InstallDir);
             k.SetValue("UninstallString", "\"" + Paths.ExePath + "\" --uninstall");
@@ -297,7 +302,7 @@ class SetupForm : Form
         using (var f = new Font(Theme.TextFamily, 12.5f * sc, GraphicsUnit.Pixel))
         using (var b = new SolidBrush(Theme.Muted))
         {
-            g.DrawString("Phiên bản 3.0", f, b, S(98), S(60));
+            g.DrawString("Phiên bản 3.1", f, b, S(98), S(60));
             g.DrawString("Ghi lại máy được mở lúc nào, dùng bao lâu và dùng app gì.\nDữ liệu chỉ lưu trên máy này, không gửi đi đâu.",
                 f, b, new RectangleF(S(28), S(98), S(410), S(44)));
         }
