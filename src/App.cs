@@ -1,4 +1,4 @@
-// Screen Time - theo doi thoi gian dung may tren may nay.
+﻿// Screen Time - theo doi thoi gian dung may tren may nay.
 // Mot file exe duy nhat:
 //   ScreenTime-Setup.exe (chay o ngoai thu muc cai dat) -> cua so cai dat
 //   ScreenTime.exe --background                         -> bo ghi chay ngam + icon khay he thong
@@ -19,8 +19,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Screen Time")]
 [assembly: AssemblyDescription("Screen Time")]
 [assembly: AssemblyCompany("Screen Time")]
-[assembly: AssemblyVersion("3.1.0.0")]
-[assembly: AssemblyFileVersion("3.1.0.0")]
+[assembly: AssemblyVersion("3.2.0.0")]
+[assembly: AssemblyFileVersion("3.2.0.0")]
 
 static class Paths
 {
@@ -214,7 +214,7 @@ static class Setup
         {
             k.SetValue("DisplayName", "Screen Time");
             k.SetValue("DisplayIcon", Paths.ExePath + ",0");
-            k.SetValue("DisplayVersion", "3.1");
+            k.SetValue("DisplayVersion", "3.2");
             k.SetValue("Publisher", "Screen Time");
             k.SetValue("InstallLocation", Paths.InstallDir);
             k.SetValue("UninstallString", "\"" + Paths.ExePath + "\" --uninstall");
@@ -302,7 +302,7 @@ class SetupForm : Form
         using (var f = new Font(Theme.TextFamily, 12.5f * sc, GraphicsUnit.Pixel))
         using (var b = new SolidBrush(Theme.Muted))
         {
-            g.DrawString("Phiên bản 3.1", f, b, S(98), S(60));
+            g.DrawString("Phiên bản 3.2", f, b, S(98), S(60));
             g.DrawString("Ghi lại máy được mở lúc nào, dùng bao lâu và dùng app gì.\nDữ liệu chỉ lưu trên máy này, không gửi đi đâu.",
                 f, b, new RectangleF(S(28), S(98), S(410), S(44)));
         }

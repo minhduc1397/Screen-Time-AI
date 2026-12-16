@@ -30,6 +30,18 @@ Bấm icon Screen Time ở khay hệ thống (cạnh đồng hồ) hoặc lối 
 - Đóng: nút **✕**, phím **Esc** hoặc bấm ra ngoài. Bảng không hiện trong Alt+Tab / taskbar; bộ ghi vẫn chạy ngầm.
 - Chuột phải icon khay → **Tắt hẳn Screen Time** để ngừng ghi.
 
+### Tíc — trợ lý phân tích AI
+
+Đầu mỗi tab có **Tíc**, một chiếc đồng hồ báo thức nhỏ, đưa ra 1–2 nhận xét (bấm vào để xem thêm). Tíc **tự học thói quen dùng máy** từ tối đa 28 ngày gần nhất rồi so với ngày đang xem:
+
+- Máy bị dùng vào **khung giờ lạ**, tức giờ mà bình thường ít khi có ai dùng (học xác suất dùng máy theo từng giờ, ngày thường và cuối tuần tính riêng).
+- Hôm nay dùng **nhiều hơn / ít hơn** mọi khi, so ở **cùng thời điểm trong ngày**.
+- App bỗng dùng **gấp nhiều lần** bình thường, hoặc app **lần đầu** xuất hiện.
+- Lời khuyên nhẹ: dùng khuya, ngồi liền quá lâu nên nghỉ mắt.
+- Tab Tuần: so với tuần trước, khung giờ hay dùng nhất, ngày dùng nhiều nhất.
+
+Nét mặt Tíc đổi theo nhận xét (vui, bình thường, ngạc nhiên, buồn ngủ, đang suy nghĩ). Mọi phép tính chạy **ngay trên máy**: không cần mạng, không gửi dữ liệu đi đâu. Tíc cần khoảng 7 ngày dữ liệu để nhận xét chuẩn; trước đó Tíc báo là đang học.
+
 ### Chống dùng lén
 
 - Nếu Screen Time bị tắt (Task Manager) trong lúc máy vẫn bật, tab Ngày hiện cảnh báo đỏ kèm khoảng thời gian.
@@ -55,9 +67,10 @@ src/
   App.cs        Khởi động, cài đặt / gỡ cài đặt, đường dẫn
   Tracker.cs    Bộ ghi chạy ngầm (2 giây/lần) + icon khay hệ thống
   Data.cs       Đọc dữ liệu đã ghi + nhật ký bật/tắt máy của Windows
-  View.cs       Giao diện bảng (WinForms + GDI+ vẽ tay, kiểu Windows 11 sáng)
+  Insights.cs   Phân tích AI: tự học thói quen, tìm điều khác thường, lời khuyên
+  View.cs       Giao diện bảng (WinForms + GDI+ vẽ tay, kiểu Windows 11 sáng) + linh vật Tíc
 tests/
-  Tests.cs      Kiểm tra tự động phần ghi / đọc dữ liệu (30 bài)
+  Tests.cs      Kiểm tra tự động phần ghi / đọc dữ liệu và phân tích (42 bài)
 tools/
   build.ps1     Đóng gói thành dist/ScreenTime-Setup.exe
   test.ps1      Chạy kiểm tra tự động

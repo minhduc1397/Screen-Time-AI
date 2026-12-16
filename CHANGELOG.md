@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 3.2 — 16/12/2026
+
+- Thêm **Tíc**, trợ lý phân tích AI chạy ngay trên máy, có linh vật đổi nét mặt theo nhận xét.
+- Tự học thói quen từ 28 ngày gần nhất: phát hiện dùng máy vào giờ lạ, dùng nhiều / ít hơn mọi khi, app tăng đột biến, app mới.
+- Lời khuyên nhẹ khi dùng khuya hoặc ngồi liền quá lâu; tab Tuần so với tuần trước.
+- Thêm 12 bài kiểm tra cho phần phân tích (tổng 42).
+
 ## 3.1 — 15/12/2026
 
 ### Sửa lỗi

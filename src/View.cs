@@ -147,6 +147,7 @@ class ReportView : Control
     int tab;                      // 0 = ngay, 1 = tuan
     DateTime date = DateTime.Today;
     DayData day; WeekData week; bool loading, reloadAgain; string status; bool trackerOn;
+    List<Insight> dayAi, weekAi; int learned; bool aiOpen;
     string expanded; bool allApps, allWeekApps, narrow;
     float scrollY, contentH;
     PointF mouse; Hit hover; bool dragging; float dragStartY, dragStartScroll;
@@ -197,11 +198,27 @@ class ReportView : Control
             var power = Store.Power(d.AddDays(-10));
             var runs = Store.Runs();
             var paths = Store.AppPaths();
-            return Tuple.Create(Store.Day(d, power, runs, paths), Store.Week(d, power, runs, paths), Store.CurrentStatus(), Program.TrackerRunning());
+            var dd = Store.Day(d, power, runs, paths);
+            var ww = Store.Week(d, power, runs, paths);
+            // phan tich: hoc tu toi da 28 ngay truoc ngay dang xem
+            List<Insight> ai = null, wai = null; int n = 0;
+            try
+            {
+                var hist = Insights.History(d, Insights.LearnDays, runs, paths);
+                n = hist.Count(h => h.Has);
+                ai = Insights.Day(DayLite.From(dd), hist, dd.IsToday ? dd.Now - dd.DS : 86400);
+                wai = Insights.Week(ww.Days.Select(DayLite.From).ToList(), hist.Skip(6).Take(7).ToList());
+            }
+            catch { }
+            return Tuple.Create(dd, ww, Store.CurrentStatus(), Program.TrackerRunning(), ai, wai, n);
         }).ContinueWith(t =>
         {
             loading = false;
-            if (t.Exception == null && d == date) { day = t.Result.Item1; week = t.Result.Item2; status = t.Result.Item3; trackerOn = t.Result.Item4; }
+            if (t.Exception == null && d == date)
+            {
+                day = t.Result.Item1; week = t.Result.Item2; status = t.Result.Item3; trackerOn = t.Result.Item4;
+                dayAi = t.Result.Item5; weekAi = t.Result.Item6; learned = t.Result.Item7;
+            }
             Invalidate();
             if (reloadAgain || d != date) Reload();
         }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -458,6 +475,130 @@ class ReportView : Control
         for (int i = 0; i < lines.Length; i++) T(g, lines[i], i == 0 ? fSmallB : fSmall, i == 0 ? Theme.Text : Theme.Muted, x + 11, y + 8 + i * 18);
     }
 
+    // ------------------------------------------------------------------ phan tich AI + linh vat Tic
+    List<string> Wrap(Graphics g, string text, Font f, float maxW)
+    {
+        var lines = new List<string>(); string cur = "";
+        foreach (var word in text.Split(' '))
+        {
+            string t = cur.Length == 0 ? word : cur + " " + word;
+            if (cur.Length > 0 && W(g, t, f) > maxW) { lines.Add(cur); cur = word; }
+            else cur = t;
+        }
+        if (cur.Length > 0) lines.Add(cur);
+        return lines;
+    }
+
+    float DrawAI(Graphics g, float x0, float cw, float y, List<Insight> list)
+    {
+        if (list == null || list.Count == 0) return y;
+        int lim = 2, shown = aiOpen ? Math.Min(5, list.Count) : Math.Min(lim, list.Count);
+        bool more = list.Count > lim;
+        float tx = x0 + 70, tw = cw - 70 - 14, lh = 17;
+        var blocks = new List<List<string>>();
+        float textH = 0;
+        for (int i = 0; i < shown; i++) { var l = Wrap(g, list[i].Text, fSmall, tw - 12); blocks.Add(l); textH += l.Count * lh + 6; }
+        float h = Math.Max(78, 34 + textH + (more ? 18 : 2));
+        var r = new RectangleF(x0, y, cw, h);
+        Card(g, r);
+        if (Hovered("ai") && more) Fill(g, new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), 9, Theme.Hover);
+
+        DrawMascot(g, x0 + 36, y + 40, 22, list[0].Mood);
+        AddHit(new RectangleF(x0 + 8, y + 10, 56, 60), "Tíc — trợ lý phân tích của Screen Time\nTự học thói quen dùng máy từ " + learned + " ngày gần đây\nChạy ngay trên máy, không cần mạng, không gửi dữ liệu đi đâu", null);
+
+        T(g, "Tíc nhận xét", fSmallB, Theme.Text, tx, y + 11);
+        float cx = tx + W(g, "Tíc nhận xét", fSmallB) + 6;
+        var chip = new RectangleF(cx, y + 11, 22, 15);
+        Fill(g, chip, 4, Theme.AccentSoft);
+        T(g, "AI", fTiny, Theme.Accent, chip.X + 11, chip.Y + 1, 0, 1);
+        if (learned > 0) T(g, "học " + learned + " ngày", fTiny, Theme.Dim, x0 + cw - 14, y + 12, 0, 2);
+
+        float ly = y + 32;
+        for (int i = 0; i < shown; i++)
+        {
+            Fill(g, new RectangleF(tx, ly + 6, 5, 5), 2.5f, i == 0 ? Theme.Accent : Theme.Dim);
+            foreach (var line in blocks[i]) { T(g, line, fSmall, i == 0 ? Theme.Text : Theme.Muted, tx + 12, ly); ly += lh; }
+            ly += 6;
+        }
+        if (more) T(g, aiOpen ? "Thu gọn" : "Xem thêm " + (Math.Min(5, list.Count) - lim) + " nhận xét", fTiny, Theme.Accent, tx + 12, ly - 3);
+        if (more) AddHit(new RectangleF(x0 + 64, y, cw - 64, h), null, () => aiOpen = !aiOpen, "ai");
+        return y + h + 10;
+    }
+
+    // Tic: chiec dong ho bao thuc nho, vien 4 mau giong icon app
+    static void DrawMascot(Graphics g, float cx, float cy, float r, Mood mood)
+    {
+        Color ink = Theme.Hex("#2b2f36");
+        // chan
+        using (var pen = new Pen(ink, r * 0.13f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            g.DrawLine(pen, cx - r * 0.5f, cy + r * 0.8f, cx - r * 0.72f, cy + r * 1.08f);
+            g.DrawLine(pen, cx + r * 0.5f, cy + r * 0.8f, cx + r * 0.72f, cy + r * 1.08f);
+        }
+        // chuong
+        Fill(g, new RectangleF(cx - r * 1.0f, cy - r * 1.05f, r * 0.62f, r * 0.62f), r * 0.31f, Theme.Hex("#f5a524"));
+        Fill(g, new RectangleF(cx + r * 0.38f, cy - r * 1.05f, r * 0.62f, r * 0.62f), r * 0.31f, Theme.Hex("#f5a524"));
+        // than + bong
+        Fill(g, new RectangleF(cx - r, cy - r + 1.5f, 2 * r, 2 * r), r, Color.FromArgb(28, 0, 0, 0));
+        Fill(g, new RectangleF(cx - r, cy - r, 2 * r, 2 * r), r, Color.White);
+        float ring = r * 0.17f, rr = r - ring / 2;
+        var cols = new[] { "#2f86eb", "#12a37f", "#f5a524", "#e5484d" };
+        for (int i = 0; i < 4; i++)
+            using (var pen = new Pen(Theme.Hex(cols[i]), ring) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                g.DrawArc(pen, cx - rr, cy - rr, 2 * rr, 2 * rr, -90 + i * 90 + 12, 66);
+
+        float ex = r * 0.3f, ey = cy - r * 0.08f, es = r * 0.12f;
+        using (var pen = new Pen(ink, r * 0.09f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        using (var b = new SolidBrush(ink))
+        {
+            switch (mood)
+            {
+                case Mood.Happy:
+                    g.DrawArc(pen, cx - ex - es, ey - es * 0.4f, 2 * es, 2 * es, 200, 140);
+                    g.DrawArc(pen, cx + ex - es, ey - es * 0.4f, 2 * es, 2 * es, 200, 140);
+                    g.DrawArc(pen, cx - r * 0.22f, cy + r * 0.02f, r * 0.44f, r * 0.34f, 20, 140);
+                    break;
+                case Mood.Surprised:
+                    g.FillEllipse(b, cx - ex - es * 1.2f, ey - es * 1.4f, es * 2.4f, es * 2.8f);
+                    g.FillEllipse(b, cx + ex - es * 1.2f, ey - es * 1.4f, es * 2.4f, es * 2.8f);
+                    using (var w = new SolidBrush(Color.White))
+                    {
+                        g.FillEllipse(w, cx - ex - es * 0.2f, ey - es * 0.9f, es * 0.8f, es * 0.8f);
+                        g.FillEllipse(w, cx + ex - es * 0.2f, ey - es * 0.9f, es * 0.8f, es * 0.8f);
+                    }
+                    g.DrawEllipse(pen, cx - r * 0.1f, cy + r * 0.24f, r * 0.2f, r * 0.24f);
+                    break;
+                case Mood.Sleepy:
+                    g.DrawArc(pen, cx - ex - es, ey - es, 2 * es, 2 * es, 20, 140);
+                    g.DrawArc(pen, cx + ex - es, ey - es, 2 * es, 2 * es, 20, 140);
+                    g.DrawLine(pen, cx - r * 0.1f, cy + r * 0.34f, cx + r * 0.1f, cy + r * 0.34f);
+                    using (var f = new Font(Theme.DisplayFamily, r * 0.55f, FontStyle.Bold, GraphicsUnit.Pixel))
+                    using (var zb = new SolidBrush(Theme.Accent))
+                        g.DrawString("z", f, zb, cx + r * 0.75f, cy - r * 1.55f);
+                    break;
+                case Mood.Thinking:
+                    g.FillEllipse(b, cx - ex - es * 0.6f, ey - es * 1.3f, es * 1.8f, es * 2.1f);
+                    g.FillEllipse(b, cx + ex - es * 0.6f, ey - es * 1.3f, es * 1.8f, es * 2.1f);
+                    g.DrawLine(pen, cx - r * 0.12f, cy + r * 0.34f, cx + r * 0.14f, cy + r * 0.28f);
+                    using (var f = new Font(Theme.DisplayFamily, r * 0.6f, FontStyle.Bold, GraphicsUnit.Pixel))
+                    using (var qb = new SolidBrush(Theme.Accent))
+                        g.DrawString("?", f, qb, cx + r * 0.78f, cy - r * 1.6f);
+                    break;
+                default:   // Calm
+                    g.FillEllipse(b, cx - ex - es * 0.9f, ey - es * 1.1f, es * 1.8f, es * 2.2f);
+                    g.FillEllipse(b, cx + ex - es * 0.9f, ey - es * 1.1f, es * 1.8f, es * 2.2f);
+                    g.DrawArc(pen, cx - r * 0.16f, cy + r * 0.1f, r * 0.32f, r * 0.24f, 30, 120);
+                    break;
+            }
+        }
+        if (mood == Mood.Happy || mood == Mood.Calm)
+            using (var pink = new SolidBrush(Color.FromArgb(90, 240, 120, 140)))
+            {
+                g.FillEllipse(pink, cx - r * 0.64f, cy + r * 0.08f, r * 0.24f, r * 0.15f);
+                g.FillEllipse(pink, cx + r * 0.4f, cy + r * 0.08f, r * 0.24f, r * 0.15f);
+            }
+    }
+
     // ------------------------------------------------------------------ tab Ngay
     float DrawDay(Graphics g, float x0, float cw, float y)
     {
@@ -472,6 +613,7 @@ class ReportView : Control
             T(g, "Máy vẫn bật nhưng không ghi được, có người đã tắt app.", fSmall, Theme.Muted, x0 + 50, y + 28, cw - 66);
             y += 62;
         }
+        y = DrawAI(g, x0, cw, y, dayAi);
 
         // ---- tong quan
         float R = narrow ? 46 : 84, ring = narrow ? 11 : 18;
@@ -650,6 +792,7 @@ class ReportView : Control
     {
         var w = week;
         if (w == null) return y;
+        y = DrawAI(g, x0, cw, y, weekAi);
         float cardH2 = narrow ? 240 : 330;
         var card = new RectangleF(x0, y, cw, cardH2); Card(g, card);
         bool hasUse = w.Avg > 0;

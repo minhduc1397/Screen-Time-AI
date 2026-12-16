@@ -20,6 +20,24 @@ static class Tests
     static void Clean() { foreach (var f in Directory.GetFiles(Paths.DataDir)) File.Delete(f); }
     static Dictionary<string, string> NoPaths() { return new Dictionary<string, string>(); }
 
+    // 1 ngay gia lap cho bo phan tich: dung app tu gio a den gio b
+    static DayLite Lite(DateTime d, double a, double b, string app = "code.exe")
+    {
+        var l = new DayLite { Date = d.Date, DS = Clock.FromLocal(d.Date), Has = true };
+        return Use(l, a, b, app);
+    }
+    static DayLite Use(DayLite l, double a, double b, string app = "code.exe")
+    {
+        for (int h = 0; h < 24; h++) l.Hours[h] += Math.Max(0, Math.Min(b, h + 1) - Math.Max(a, h)) * 3600;
+        double v; l.Apps.TryGetValue(app, out v); l.Apps[app] = v + (b - a) * 3600; l.Names[app] = app;
+        l.Active += (b - a) * 3600;
+        l.Blocks.Add(new Iv { S = l.DS + a * 3600, E = l.DS + b * 3600 });
+        l.Blocks = l.Blocks.OrderBy(x => x.S).ToList();
+        return l;
+    }
+    static List<DayLite> Past(DateTime d, int n, double a, double b) { var r = new List<DayLite>(); for (int i = 1; i <= n; i++) r.Add(Lite(d.AddDays(-i), a, b)); return r; }
+    static bool Has(List<Insight> l, string s) { return l.Any(i => i.Text.Contains(s)); }
+
     static int Main()
     {
         Directory.CreateDirectory(Paths.DataDir);
@@ -107,6 +125,33 @@ static class Tests
         Check(Fmt.Dur(3720) == "1 giờ 2 phút" && Fmt.Dur(3600) == "1 giờ" && Fmt.Dur(45) == "45 giây", "Dur");
         Check(Fmt.Short(3599) == "1g 0p" && Fmt.Short(5400) == "1g 30p" && Fmt.Short(150) == "3p", "Short (59p59s lam tron thanh 1g 0p, khong ra 60p)");
         Check(Fmt.HM(At(day, 21, 5)) == "21:05" && Fmt.HM(At(day, 0, 0)) == "00:00", "gio 24h");
+
+        Console.WriteLine("\n[Phan tich AI]");
+        var ai = Insights.Day(Lite(day, 19, 21), Past(day, 1, 19, 21), 86400);
+        Check(ai.Count > 0 && ai[0].Mood == Mood.Thinking && Has(ai, "đang học"), "it du lieu -> bao dang hoc");
+        var hist = Past(day, 14, 19, 21);                                     // 2 tuan: toi nao cung dung 19h-21h
+        ai = Insights.Day(Lite(day, 19, 21), hist, 86400);
+        Check(Has(ai, "giống thói quen") && !Has(ai, "khung giờ thường ít"), "ngay binh thuong -> khong bao gi la");
+        ai = Insights.Day(Use(Lite(day, 19, 21), 14, 14.5), hist, 86400);
+        Check(ai[0].Mood == Mood.Surprised && Has(ai, "14:00–14:30") && Has(ai, "chưa từng"), "dung luc 14h (gio la) -> phat hien dau tien");
+        ai = Insights.Day(Lite(day, 15, 21), hist, 86400);
+        Check(Has(ai, "nhiều hơn mọi khi 4g 0p"), "dung 6g thay vi 2g -> nhieu hon 4g");
+        ai = Insights.Day(Lite(day, 19, 19.5), hist, 86400);
+        Check(Has(ai, "ít hơn mọi khi"), "dung it -> it hon mọi khi");
+        ai = Insights.Day(Lite(day, 19, 20), hist, 20 * 3600);
+        Check(!Has(ai, "ít hơn") && !Has(ai, "nhiều hơn"), "dang giua ngay -> so voi cung thoi diem, khong bao sai");
+        ai = Insights.Day(Use(Lite(day, 19, 20), 20, 21, "game.exe"), hist, 86400);
+        Check(Has(ai, "Lần đầu") && Has(ai, "game.exe"), "app moi lan dau");
+        var hist2 = Past(day, 14, 19, 21); foreach (var h in hist2) Use(h, 21, 21.5, "game.exe");
+        ai = Insights.Day(Use(Lite(day, 19, 21), 21, 23, "game.exe"), hist2, 86400);
+        Check(Has(ai, "gấp 4 lần"), "app tang dot bien (2g so voi 30p)");
+        ai = Insights.Day(Lite(day, 22, 23.75), hist, 86400);
+        Check(Has(ai, "tới 23:45") && Has(ai, "liền 1g 45p"), "dung khuya + dung lien tuc lau -> loi khuyen");
+        ai = Insights.Day(new DayLite { Date = day, DS = Clock.FromLocal(day) }, hist, 86400);
+        Check(ai.Count == 1 && ai[0].Mood == Mood.Sleepy, "ngay khong co du lieu");
+        Near(Lite(day, 1, 3).UpTo(2.5 * 3600), 1.5 * 3600, "UpTo tinh dung den giua gio");
+        var wkA = Insights.Week(Past(day.AddDays(1), 7, 19, 22), Past(day.AddDays(-6), 7, 19, 21));
+        Check(Has(wkA, "tăng 50%") && Has(wkA, "19:00–21:00"), "tuan: so voi tuan truoc + khung gio dung nhieu");
 
         Clean();
         Console.WriteLine("\nKet qua: " + pass + " dat, " + fail + " loi");
