@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.4 — 2026-12-16
+
+- Tíc now comments on the day itself from the first day, no history needed: what the day was mostly about, praise when it was mostly study / work, a gentle reminder to take breaks when games / entertainment dominate, and praise for regular breaks.
+- Week tab: weekly total and main category.
+- Clearer "still learning" note, shown last (it says when comparisons with your usual start).
+- Week chart: the scale follows real usage (short days are no longer squashed at the bottom), "PC on" time is a faded bar behind each day, and days before Screen Time was installed show "not recorded" instead of a tall bar.
+- "Times turned on" is folded to one line by default (count and total, click to open). It opens by itself, with the period marked in red, when the PC was used at an hour it is rarely used (learned from history; before 5 days of history: 00:00–05:00).
+- The "Times turned on" tile is replaced by "Longest stretch" (longest continuous use of the day).
+- Watching a video (or playing with a gamepad) without touching the mouse or keyboard now counts as use: after 90 s without input, the tracker checks every 5 s whether the app in front is playing sound. Music from another app while you are away still counts as idle.
+- Fixed: when the PC stayed on past midnight, "Turned on at" showed 00:00. It now shows "On since yesterday" with the real time.
+
 ## 3.3.1 — 2026-12-16
 
 - Fixed: League of Legends (and Riot Client) was counted as "Other" instead of "Games", because its exe name contains spaces. Older days are corrected automatically.

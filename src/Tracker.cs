@@ -100,6 +100,7 @@ class Tracker
     Seg cur;
     readonly List<Seg> pending = new List<Seg>();
     double lastTick, lastFlush, runStart;
+    double lastSoundCheck, lastSound; string lastSoundExe = "";   // foreground app playing sound (video, gamepad game)
     readonly Dictionary<string, string> appPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<uint, string> pathCache = new Dictionary<uint, string>();
     int ticks;
@@ -163,6 +164,12 @@ class Tracker
         var li = new Native.LASTINPUTINFO { cbSize = 8 };
         if (!Native.GetLastInputInfo(ref li)) return 0;
         return unchecked(Native.GetTickCount() - li.dwTime) / 1000.0;
+    }
+
+    // idle time, counting sound from the app in front as use (idle ends at the last sound heard)
+    public static double WithSound(double idle, double now, double lastSound)
+    {
+        return lastSound > 0 ? Math.Min(idle, Math.Max(0, now - lastSound)) : idle;
     }
 
     static string ProcPath(uint pid)
@@ -253,6 +260,17 @@ class Tracker
             if (state == "active")
             {
                 double idle = IdleSeconds();
+                // no input for a while: is the app in front playing sound? (checked every 5 s at most)
+                if (idle >= 90 && exe != "" && now - lastSoundCheck >= 5)
+                {
+                    lastSoundCheck = now;
+                    foreach (uint sp in Audio.LoudPids())
+                    {
+                        string sp2 = ProcPath(sp);
+                        if (sp2 != "" && Path.GetFileName(sp2).ToLowerInvariant() == exe) { lastSound = now; lastSoundExe = exe; break; }
+                    }
+                }
+                idle = WithSound(idle, now, lastSoundExe == exe ? lastSound : 0);
                 if (idle >= 120)
                 {
                     state = "idle";

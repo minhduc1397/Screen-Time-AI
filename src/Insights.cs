@@ -23,6 +23,7 @@ class DayLite
     public double[] Hours = new double[24];
     public Dictionary<string, double> Apps = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> Names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, double> Cats = new Dictionary<string, double>();   // seconds per category
     public List<Iv> Blocks = new List<Iv>();   // continuous usage blocks (breaks under 5 minutes still count as continuous)
 
     public static DayLite From(DayData d)
@@ -30,6 +31,7 @@ class DayLite
         var l = new DayLite { Date = d.Date, DS = d.DS, Has = d.HasTracker || d.Active > 0, Active = d.Active };
         for (int h = 0; h < 24; h++) l.Hours[h] = d.Hours[h] != null ? d.Hours[h].Values.Sum() : 0;
         foreach (var a in d.Apps) { l.Apps[a.Key] = a.T; l.Names[a.Key] = a.App; }
+        foreach (var kv in d.ByCat) l.Cats[kv.Key] = kv.Value;
         foreach (var s in d.Segs.Where(s => s.State == "active").OrderBy(s => s.S))
         {
             var last = l.Blocks.Count > 0 ? l.Blocks[l.Blocks.Count - 1] : null;
@@ -87,6 +89,21 @@ static class Insights
         double used = 0, all = 0;
         foreach (var d in hist) { double w = Weight(d, target); all += w; if (d.Hours[h] >= HourUsed) used += w; }
         return (used + 0.5) / (all + 1);
+    }
+
+    // hours of this day with use at a time this PC is rarely used.
+    // Before 5 days of history, use between 00:00 and 05:00 counts as unusual.
+    public static bool[] OddHours(DayLite today, List<DayLite> history, double nowSec)
+    {
+        var hist = history.Where(h => h.Has).ToList();
+        var r = new bool[24];
+        for (int h = 0; h < 24; h++)
+        {
+            double need = h * 3600 <= nowSec && nowSec < (h + 1) * 3600 ? 180 : HourUsed;
+            if (today.Hours[h] < need) continue;
+            r[h] = hist.Count >= 5 ? HourProb(hist, h, today.Date) < 0.15 : h < 5;
+        }
+        return r;
     }
 
     static string HM(double dayStart, double sec) { return Clock.Local(dayStart + sec).ToString("HH:mm"); }
@@ -195,7 +212,28 @@ static class Insights
         if (longest != null && longest.E - longest.S >= 5400)
             res.Add(new Insight(4, Mood.Calm, I18n.F("Có lúc dùng liền {0} ({1}–{2}). Cứ mỗi giờ nên nghỉ mắt vài phút.", "One session lasted {0} ({1}–{2}). Rest your eyes for a few minutes every hour.", Fmt.Short(longest.E - longest.S), HMt(longest.S), HMt(longest.E))));
 
-        // 6. dominant app
+        // 6. what the day was mostly about (needs no history)
+        if (today.Active >= 300)
+        {
+            bool now = nowSec < 86400;
+            var topCat = today.Cats.Where(k => k.Key != "system").OrderByDescending(k => k.Value).FirstOrDefault();
+            if (topCat.Key != null)
+                res.Add(new Insight(2, Mood.Happy, now
+                    ? I18n.F("Hôm nay dùng {0}, nhiều nhất là {1} ({2}).", "Used {0} today, mostly {1} ({2}).", Fmt.Short(today.Active), Theme.CatName(topCat.Key), Fmt.Short(topCat.Value))
+                    : I18n.F("Ngày này dùng {0}, nhiều nhất là {1} ({2}).", "Used {0} this day, mostly {1} ({2}).", Fmt.Short(today.Active), Theme.CatName(topCat.Key), Fmt.Short(topCat.Value))));
+        }
+        if (today.Active >= 1200)
+        {
+            double work = Cat(today, "work"), play = Cat(today, "game") + Cat(today, "fun");
+            if (work / today.Active >= 0.5)
+                res.Add(new Insight(3, Mood.Happy, I18n.F("Phần lớn thời gian là học / làm việc ({0}%). Làm tốt lắm!", "Most of the time went to study / work ({0}%). Nice work!", Math.Round(work / today.Active * 100))));
+            else if (play / today.Active >= 0.5)
+                res.Add(new Insight(3, Mood.Calm, I18n.F("Game và giải trí chiếm {0}% thời gian. Nhớ xen kẽ nghỉ ngơi và vận động nhé.", "Games and entertainment took {0}% of the time. Remember to take breaks and move around.", Math.Round(play / today.Active * 100))));
+        }
+        if (today.Active >= 3600 && today.Blocks.Count >= 2 && today.Blocks.Max(b => b.E - b.S) < 3600)
+            res.Add(new Insight(1, Mood.Happy, I18n.F("Có nghỉ xen kẽ, không lần nào ngồi liền quá 1 tiếng. Tốt cho mắt đấy!", "You took breaks and never sat for more than an hour straight. Good for your eyes!")));
+
+        // 7. dominant app
         if (today.Active >= 1800 && today.Apps.Count > 0)
         {
             var top = today.Apps.OrderByDescending(k => k.Value).First();
@@ -205,8 +243,10 @@ static class Insights
         }
 
         // still learning
-        if (n < MinDays || (n < 5 && res.All(r => r.Pri < 5)))
-            res.Add(new Insight(n < MinDays ? 10 : 0, Mood.Thinking, I18n.F("Mình đang học thói quen dùng máy ({0}/7 ngày). Thêm {1} ngày nữa mình sẽ nhận xét chuẩn hơn.", "I'm still learning your habits ({0}/7 days). Give me {1} more days for better insights.", n, Math.Max(1, 7 - n))));
+        if (n < MinDays)
+            res.Add(new Insight(0, Mood.Thinking, I18n.F("Mình mới học được {0} ngày. Thêm {1} ngày nữa mình sẽ so sánh được với mọi khi.", "I've only learned {0} days so far. In {1} more days I can compare with your usual.", n, MinDays - n)));
+        else if (n < 7)
+            res.Add(new Insight(0, Mood.Thinking, I18n.F("Mình đã học {0}/7 ngày, nhận xét sẽ chuẩn dần lên.", "I've learned {0}/7 days; insights will keep getting better.", n)));
 
         if (res.Count == 0) res.Add(new Insight(0, Mood.Happy, I18n.F("Mọi thứ bình thường, không có gì lạ.", "Everything looks normal, nothing unusual.")));
         return res.OrderByDescending(r => r.Pri).ToList();
@@ -218,6 +258,12 @@ static class Insights
         var used = week.Where(d => d.Active > 0).ToList();
         if (used.Count == 0) { res.Add(new Insight(0, Mood.Sleepy, I18n.F("Tuần này chưa có dữ liệu để mình phân tích.", "There's no data for this week yet."))); return res; }
         double total = used.Sum(d => d.Active);
+
+        var cats = new Dictionary<string, double>();
+        foreach (var d in used) foreach (var kv in d.Cats) if (kv.Key != "system") { double o; cats.TryGetValue(kv.Key, out o); cats[kv.Key] = o + kv.Value; }
+        var wtop = cats.OrderByDescending(k => k.Value).FirstOrDefault();
+        if (wtop.Key != null)
+            res.Add(new Insight(3, Mood.Happy, I18n.F("Tuần này dùng tổng {0}, nhiều nhất là {1} ({2}).", "Used {0} this week, mostly {1} ({2}).", Fmt.Short(total), Theme.CatName(wtop.Key), Fmt.Short(wtop.Value))));
 
         var pused = prev.Where(d => d.Active > 0).ToList();
         if (pused.Count >= MinDays && used.Count >= 2)
@@ -249,5 +295,6 @@ static class Insights
         return res.OrderByDescending(r => r.Pri).ToList();
     }
 
+    static double Cat(DayLite d, string c) { double v; return d.Cats.TryGetValue(c, out v) ? v : 0; }
     static string Name(DayLite d, string key) { string n; return d.Names.TryGetValue(key, out n) && !string.IsNullOrEmpty(n) ? n : key; }
 }

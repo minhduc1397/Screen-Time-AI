@@ -203,6 +203,8 @@ class ReportView : Control
     List<Insight> dayAi, weekAi; int learned; bool aiOpen, langOpen;
     public Action ThemeChanged;
     string expanded; bool allApps, allWeekApps, narrow;
+    bool[] oddHours = new bool[24]; double longestUse;
+    int periodsMode;              // times the PC was turned on: 0 = auto (open only if something looks unusual), 1 = open, 2 = closed
     float scrollY, contentH;
     PointF mouse; Hit hover; bool dragging; float dragStartY, dragStartScroll;
     readonly List<Hit> hits = new List<Hit>();
@@ -252,6 +254,7 @@ class ReportView : Control
         if (loading) { reloadAgain = true; return; }
         loading = true; reloadAgain = false;
         var d = date;
+        bool[] odd = new bool[24]; double longest = 0;
         Task.Factory.StartNew(() =>
         {
             var power = Store.Power(d.AddDays(-10));
@@ -265,7 +268,10 @@ class ReportView : Control
             {
                 var hist = Insights.History(d, Insights.LearnDays, runs, paths);
                 n = hist.Count(h => h.Has);
-                ai = Insights.Day(DayLite.From(dd), hist, dd.IsToday ? dd.Now - dd.DS : 86400);
+                var lite = DayLite.From(dd);
+                if (lite.Blocks.Count > 0) longest = lite.Blocks.Max(b => b.E - b.S);
+                odd = Insights.OddHours(lite, hist, dd.IsToday ? dd.Now - dd.DS : 86400);
+                ai = Insights.Day(lite, hist, dd.IsToday ? dd.Now - dd.DS : 86400);
                 wai = Insights.Week(ww.Days.Select(DayLite.From).ToList(), hist.Skip(6).Take(7).ToList());
             }
             catch { }
@@ -277,6 +283,7 @@ class ReportView : Control
             {
                 day = t.Result.Item1; week = t.Result.Item2; status = t.Result.Item3; trackerOn = t.Result.Item4;
                 dayAi = t.Result.Item5; weekAi = t.Result.Item6; learned = t.Result.Item7;
+                oddHours = odd; longestUse = longest;
             }
             Invalidate();
             if (reloadAgain || d != date) Reload();
@@ -286,7 +293,7 @@ class ReportView : Control
     void Go(DateTime d)
     {
         if (d > DateTime.Today) d = DateTime.Today;
-        date = d.Date; expanded = null; scrollY = 0; Reload(); Invalidate();
+        date = d.Date; expanded = null; periodsMode = 0; scrollY = 0; Reload(); Invalidate();
     }
 
     public bool CloseMenu() { if (!langOpen) return false; langOpen = false; Invalidate(); return true; }
@@ -380,6 +387,25 @@ class ReportView : Control
     }
     static void Fill(Graphics g, RectangleF r, float rad, Color c) { using (var p = RR(r, rad)) using (var b = new SolidBrush(c)) g.FillPath(b, p); }
     static void Stroke(Graphics g, RectangleF r, float rad, Color c) { using (var p = RR(r, rad)) using (var pen = new Pen(c)) g.DrawPath(pen, p); }
+    // small ▾ / ▴ centred on (cx, cy)
+    static void DrawChevron(Graphics g, float cx, float cy, bool up)
+    {
+        using (var pen = new Pen(Theme.Muted, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+        {
+            float d = up ? -2.5f : 2.5f;
+            g.DrawLines(pen, new[] { new PointF(cx - 5, cy - d), new PointF(cx, cy + d), new PointF(cx + 5, cy - d) });
+        }
+    }
+
+    // a period counts as unusual when it had input during an hour this PC is rarely used
+    bool OddPeriod(Period p, DayData d)
+    {
+        if (p.Top.Count == 0 || oddHours == null) return false;
+        for (int h = 0; h < 24; h++)
+            if (oddHours[h] && p.A < d.DS + (h + 1) * 3600 && p.B > d.DS + h * 3600) return true;
+        return false;
+    }
+
     static void Card(Graphics g, RectangleF r)
     {
         Fill(g, new RectangleF(r.X, r.Y + 1, r.Width, r.Height), 10, Color.FromArgb(10, 0, 0, 0));   // soft shadow
@@ -787,11 +813,20 @@ class ReportView : Control
         float ty0 = narrow ? cy + R + 12 : y + 20;
         float tstep = narrow ? 54 : 76, tileH = narrow ? 48 : 66;
         bool live = d.IsToday && d.LastUse > 0 && d.Now - d.LastUse < 90;
+        // PC already on at midnight: show when it was really turned on, not 00:00
+        string onLabel = I18n.L("Mở máy lúc", "Turned on at"), onValue = d.FirstOn > 0 ? Fmt.HM(d.FirstOn) : "–";
+        var first = d.Periods.Count > 0 ? d.Periods[0] : null;
+        if (first != null && first.S < d.DS)
+        {
+            bool yday = first.S >= d.DS - 86400;
+            onLabel = yday ? I18n.L("Bật từ hôm qua", "On since yesterday") : I18n.L("Bật từ", "On since");
+            onValue = yday ? Fmt.HM(first.S) : I18n.DM(Clock.Local(first.S)) + " " + Fmt.HM(first.S);
+        }
         var tiles = new[] {
-            new[] { I18n.L("Mở máy lúc", "Turned on at"), d.FirstOn > 0 ? Fmt.HM(d.FirstOn) : "–" },
+            new[] { onLabel, onValue },
             new[] { I18n.L("Dùng gần nhất", "Last used"), live ? I18n.L("Đang dùng", "In use") : d.LastUse > 0 ? Fmt.HM(d.LastUse) : "–" },
             new[] { I18n.L("Máy đã bật", "PC on for"), d.OnTime > 0 ? Fmt.Short(d.OnTime) : "–" },
-            new[] { I18n.L("Số lần mở máy", "Times turned on"), d.Periods.Count.ToString() } };
+            new[] { I18n.L("Dùng liền lâu nhất", "Longest stretch"), longestUse >= 60 ? Fmt.Short(longestUse) : "–" } };
         for (int i = 0; i < 4; i++)
         {
             var r = new RectangleF(rx + (i % 2) * (tw + 8), ty0 + (i / 2) * tstep, tw, tileH);
@@ -815,14 +850,29 @@ class ReportView : Control
         y = DrawApps(g, x0, cw, y, d.Apps, d, ref allApps, I18n.L("Ứng dụng", "Apps"));
 
         // ---- times the PC was turned on
+        // Collapsed to one line by default; opens by itself when a period had use at an unusual hour.
         int n = d.Periods.Count;
-        float pr = narrow ? 50 : 66, ph = 44 + Math.Max(1, n) * pr;
-        Card(g, new RectangleF(x0, y, cw, ph));
-        T(g, I18n.L("Các lần mở máy", "Times turned on"), fH2, Theme.Text, x0 + 16, y + 14);
-        if (d.OnTime > 0) T(g, (narrow ? I18n.L("tổng ", "total ") : I18n.L("Máy bật tổng ", "PC on in total ")) + Fmt.Short(d.OnTime), fSmall, Theme.Muted, x0 + cw - 16, y + 16, 0, 2);
-        if (n == 0) T(g, I18n.L("Máy không được bật ngày này", "The PC was not turned on this day"), fBody, Theme.Dim, x0 + 20, y + 50);
-        float py = y + 42;
         var rev = Enumerable.Reverse(d.Periods).ToList();
+        var odd = rev.Select(p => OddPeriod(p, d)).ToList();
+        bool anyOdd = odd.Contains(true);
+        bool open = periodsMode == 1 || (periodsMode == 0 && anyOdd);
+        float pr = narrow ? 50 : 66, ph = open ? 52 + Math.Max(1, n) * pr : 48;
+        Card(g, new RectangleF(x0, y, cw, ph));
+        var phead = new RectangleF(x0, y, cw, 46);
+        if (Hovered("periods")) Fill(g, new RectangleF(x0 + 4, y + 4, cw - 8, 38), 8, Theme.Hover);
+        T(g, I18n.L("Các lần mở máy", "Times turned on"), fH2, Theme.Text, x0 + 16, y + 14);
+        string sum = n == 0 ? I18n.L("không bật", "not turned on")
+            : I18n.F("{0} lần", "{0}×", n) + (d.OnTime > 0 ? " · " + (narrow ? "" : I18n.L("tổng ", "total ")) + Fmt.Short(d.OnTime) : "");
+        if (anyOdd && !open) sum = I18n.L("có lần giờ lạ", "unusual hour");
+        float chev = x0 + cw - 22;
+        DrawChevron(g, chev, y + 23, open);
+        float room = chev - 14 - (x0 + 16 + W(g, I18n.L("Các lần mở máy", "Times turned on"), fH2) + 12);
+        T(g, sum, anyOdd && !open ? fSmallB : fSmall, anyOdd && !open ? Theme.Red : Theme.Muted, chev - 14, y + 16, room, 2);
+        int mode = periodsMode;
+        AddHit(phead, null, () => periodsMode = (mode == 1 || (mode == 0 && anyOdd)) ? 2 : 1, "periods");
+        if (!open) { y += ph + 10; return y; }
+        if (n == 0) T(g, I18n.L("Máy không được bật ngày này", "The PC was not turned on this day"), fBody, Theme.Dim, x0 + 20, y + 54);
+        float py = y + 48;
         var paths = d.Apps.ToDictionary(a => a.Key, a => a);
         for (int i = 0; i < rev.Count; i++)
         {
@@ -838,6 +888,12 @@ class ReportView : Control
                 (p.End == "shutdown" ? I18n.L(" · tắt", " · shut down") : p.End == "sleep" ? I18n.L(" · ngủ", " · slept") : p.End == "crash" ? I18n.L(" · tắt đột ngột", " · cut off") : "");
             T(g, how, fSmall, Theme.Muted, x0 + 52, py + 23);
             float ax = x0 + 52 + W(g, how, fSmall) + 14;
+            if (odd[i])
+            {
+                string o = I18n.L("· giờ ít dùng", "· unusual hour");
+                T(g, o, fSmallB, Theme.Red, ax - 6, py + 23);
+                ax += W(g, o, fSmallB) + 8;
+            }
             if (p.Top.Count == 0) T(g, d.HasTracker ? I18n.L("· không ai thao tác", "· no input") : I18n.L("· chưa có bộ ghi lúc này", "· not recorded yet"), fSmall, Theme.Dim, ax - 6, py + 23);
             foreach (var kv in p.Top.Take(4))
             {
@@ -933,50 +989,60 @@ class ReportView : Control
         var w = week;
         if (w == null) return y;
         y = DrawAI(g, x0, cw, y, weekAi);
-        float cardH2 = narrow ? 240 : 330;
+        bool legend = w.Days.Any(dd => dd.OnTime > 0);
+        float cardH2 = (narrow ? 240 : 330) + (legend ? 24 : 0);
         var card = new RectangleF(x0, y, cw, cardH2); Card(g, card);
         bool hasUse = w.Avg > 0;
         T(g, hasUse ? I18n.L("Trung bình mỗi ngày", "Daily average") : I18n.L("Máy bật trung bình / ngày", "PC on per day (avg)"), fSmall, Theme.Muted, x0 + 20, y + 18);
-        T(g, Fmt.Dur(hasUse ? w.Avg : w.OnAvg), fBig, Theme.Text, x0 + 18, y + 36);
+        string bigTxt = Fmt.Dur(hasUse ? w.Avg : w.OnAvg), totTxt = Fmt.Dur(hasUse ? w.Total : w.Days.Sum(dd => dd.OnTime));
+        var bigF = W(g, bigTxt, fBig) + W(g, totTxt, fH2) + 16 > cw - 40 ? fHuge : fBig;   // smaller if it would touch the total
+        T(g, bigTxt, bigF, Theme.Text, x0 + 18, y + (bigF == fBig ? 36 : 42));
         T(g, I18n.L("Tổng 7 ngày", "7-day total"), fSmall, Theme.Muted, x0 + cw - 20, y + 18, 0, 2);
-        T(g, Fmt.Dur(hasUse ? w.Total : w.Days.Sum(dd => dd.OnTime)), fH2, Theme.Text, x0 + cw - 20, y + 38, 0, 2);
+        T(g, totTxt, fH2, Theme.Text, x0 + cw - 20, y + 38, 0, 2);
         float cl = x0 + 16, cr = x0 + cw - (narrow ? 50 : 56), ct = y + (narrow ? 88 : 104), cb = y + (narrow ? 190 : 268), bw = (cr - cl) / 7;
-        double max = Math.Max(3600, w.Days.Max(dd => Math.Max(dd.Active, dd.Active > 0 ? 0 : dd.OnTime)));
-        Func<double, float> Y = v => cb - (float)(v / max * (cb - ct));
+        // the scale follows real usage only, so short days stay readable; "PC on" is a faded bar behind
+        // (clipped at the top) and days before Screen Time was installed show no bar at all
+        double max = 1.12 * (hasUse ? Math.Max(1800, w.Days.Max(dd => dd.Active)) : Math.Max(3600, w.Days.Max(dd => dd.OnTime)));   // a little headroom
+        Func<double, float> Y = v => cb - (float)(Math.Min(v, max) / max * (cb - ct));
         using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, cl, cb, cr, cb);
+        bool anyOn = false;
         for (int i = 0; i < 7; i++)
         {
             var dd = w.Days[i];
             float bwid = Math.Min(54, bw * 0.5f), bx = cl + i * bw + (bw - bwid) / 2;
-            bool sel = dd.Date == date;
+            bool sel = dd.Date == date, tracked = dd.HasTracker || dd.Active > 0;
             if (Hovered("wd" + i)) Fill(g, new RectangleF(cl + i * bw + 4, ct - 26, bw - 8, cb - ct + 74), 8, Theme.Hover);
-            double val;
-            if (dd.Active > 0)
+            if (tracked || !hasUse)
             {
-                val = dd.Active;
-                var st = g.Save();
-                using (var clip = RR(new RectangleF(bx, Y(dd.Active), bwid, cb - Y(dd.Active) + 6), 5)) g.SetClip(clip, CombineMode.Intersect);
-                double acc = 0;
-                foreach (var k in Theme.Order)
+                if (dd.OnTime > 0)
                 {
-                    double v; if (!dd.ByCat.TryGetValue(k, out v) || v <= 0) continue;
-                    using (var b = new SolidBrush(Theme.Cat(k))) g.FillRectangle(b, bx, Y(acc + v), bwid, Y(acc) - Y(acc + v) + 0.5f);
-                    acc += v;
+                    anyOn = true;
+                    float top = Y(dd.OnTime);
+                    Fill(g, new RectangleF(bx - 3, top, bwid + 6, cb - top), 6, Theme.OnBarFill);
+                    if (dd.OnTime > max) using (var pen = new Pen(Theme.OnBar, 1.2f)) g.DrawLine(pen, bx + 2, top + 1, bx + bwid - 2, top + 1);
                 }
-                g.Restore(st);
+                if (dd.Active > 0)
+                {
+                    var st = g.Save();
+                    using (var clip = RR(new RectangleF(bx, Y(dd.Active), bwid, cb - Y(dd.Active) + 6), 5)) g.SetClip(clip, CombineMode.Intersect);
+                    double acc = 0;
+                    foreach (var k in Theme.Order)
+                    {
+                        double v; if (!dd.ByCat.TryGetValue(k, out v) || v <= 0) continue;
+                        using (var b = new SolidBrush(Theme.Cat(k))) g.FillRectangle(b, bx, Y(acc + v), bwid, Y(acc) - Y(acc + v) + 0.5f);
+                        acc += v;
+                    }
+                    g.Restore(st);
+                }
+                double val = hasUse ? dd.Active : dd.OnTime;
+                if (val > 0) T(g, narrow ? Fmt.Compact(val) : Fmt.Short(val), narrow ? fTiny : fSmallB, hasUse ? Theme.Text : Theme.Muted, bx + bwid / 2, Math.Max(ct - 22, Y(val) - 20), 0, 1);
             }
             else
             {
-                val = dd.OnTime;
-                if (val > 0)
-                {
-                    var r = new RectangleF(bx, Y(val), bwid, cb - Y(val));
-                    Fill(g, r, 5, Theme.OnBarFill);
-                    using (var pen = new Pen(Theme.OnBar) { DashPattern = new[] { 3f, 2f } }) using (var p = RR(r, 5)) g.DrawPath(pen, p);
-                }
+                T(g, I18n.L("chưa", "not"), fTiny, Theme.Dim, bx + bwid / 2, cb - 32, 0, 1);
+                T(g, I18n.L("ghi", "rec."), fTiny, Theme.Dim, bx + bwid / 2, cb - 18, 0, 1);
             }
-            if (val > 0) T(g, narrow ? Fmt.Compact(val) : Fmt.Short(val), narrow ? fTiny : fSmallB, dd.Active > 0 ? Theme.Text : Theme.Muted, bx + bwid / 2, Y(val) - 20, 0, 1);
-            T(g, Fmt.Dow[(int)dd.Date.DayOfWeek], sel ? fBodyB : fBody, sel ? Theme.Accent : Theme.Text, bx + bwid / 2, cb + 10, 0, 1);
+            T(g, Fmt.Dow[(int)dd.Date.DayOfWeek], narrow ? (sel ? fSmallB : fSmall) : (sel ? fBodyB : fBody), sel ? Theme.Accent : Theme.Text, bx + bwid / 2, cb + 10, 0, 1);
             T(g, I18n.DM(dd.Date), fTiny, Theme.Dim, bx + bwid / 2, cb + 30, 0, 1);
             string tip = Fmt.DowLong[(int)dd.Date.DayOfWeek] + ", " + I18n.DM(dd.Date) +
                 I18n.L("\nSử dụng: ", "\nUsed: ") + (dd.Active > 0 ? Fmt.Dur(dd.Active) : dd.HasTracker ? Fmt.Dur(0) : I18n.L("chưa có bộ ghi", "not recorded")) +
@@ -992,13 +1058,14 @@ class ReportView : Control
             Fill(g, lr, 6, Theme.Accent);
             T(g, I18n.L("TB", "Avg"), fSmallB, Theme.OnAccent, lr.X + 15, lr.Y + 3, 0, 1);
         }
-        float ly = y + cardH2 - 26;
-        if (!hasUse && w.OnAvg > 0)
+        float ly = cb + 52;
+        if (anyOn && hasUse)
         {
-            var r = new RectangleF(x0 + 20, ly + 3, 12, 10);
-            Fill(g, r, 3, Theme.OnBarFill); using (var pen = new Pen(Theme.OnBar) { DashPattern = new[] { 3f, 2f } }) g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
-            T(g, narrow ? I18n.L("Nét đứt = máy bật (chưa có bộ ghi)", "Dashed = PC on (not recorded)") : I18n.L("Cột nét đứt = thời gian máy bật (ngày chưa có bộ ghi)", "Dashed bars = time the PC was on (days not recorded)"), fSmall, Theme.Muted, x0 + 38, ly);
+            Fill(g, new RectangleF(x0 + 20, ly + 2, 12, 12), 3, Theme.OnBarFill);
+            T(g, I18n.L("Nền mờ = thời gian máy bật", "Faded bar = time the PC was on"), fSmall, Theme.Muted, x0 + 38, ly);
         }
+        else if (!hasUse && anyOn)
+            T(g, I18n.L("Tuần này chưa ghi được thời gian dùng, chỉ có giờ máy bật", "No usage recorded this week, only PC on time"), fSmall, Theme.Muted, x0 + 20, ly, cw - 40);
         y += cardH2 + 10;
 
         y = DrawApps(g, x0, cw, y, w.Apps, null, ref allWeekApps, narrow ? I18n.L("Ứng dụng trong tuần", "Apps this week") : I18n.L("Ứng dụng dùng nhiều trong tuần", "Most used apps this week"));
