@@ -138,6 +138,20 @@ static class Store
         return list;
     }
 
+    // When use really stopped. Days are cut at 00:00, so for a night that went on past midnight
+    // follow the next day's use until a break of 30 minutes or more.
+    public static double UsedUntil(DayData d)
+    {
+        double end = d.LastUse;
+        if (d.IsToday || end < d.DE - 1800) return end;
+        foreach (var s in ReadDay(d.Date.AddDays(1)).Where(x => x.State == "active" && x.E > d.DE).OrderBy(x => x.S))
+        {
+            if (s.S - end >= 1800) break;
+            end = Math.Max(end, Math.Min(s.E, d.Now));
+        }
+        return end;
+    }
+
     public static DayData Day(DateTime date, List<Pw> power, List<Iv> runs, Dictionary<string, string> paths)
     {
         var d = new DayData { Date = date.Date, DS = Clock.FromLocal(date.Date), DE = Clock.FromLocal(date.Date.AddDays(1)), Now = Clock.Now() };

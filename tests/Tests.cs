@@ -28,6 +28,8 @@ static class Tests
     }
     static DayLite Use(DayLite l, double a, double b, string app = "code.exe")
     {
+        string cat = app == "code.exe" ? "work" : "game";
+        double cv; l.Cats.TryGetValue(cat, out cv); l.Cats[cat] = cv + (b - a) * 3600;
         for (int h = 0; h < 24; h++) l.Hours[h] += Math.Max(0, Math.Min(b, h + 1) - Math.Max(a, h)) * 3600;
         double v; l.Apps.TryGetValue(app, out v); l.Apps[app] = v + (b - a) * 3600; l.Names[app] = app;
         l.Active += (b - a) * 3600;
@@ -60,6 +62,23 @@ static class Tests
         Check(d1.Count == 1 && d2.Count == 1, "written to 2 day files");
         Near(d1[0].E - d1[0].S, 60, "first day part = 60 seconds");
         Near(d2[0].E - d2[0].S, 60, "second day part = 60 seconds");
+
+        Clean();
+        Tracker.Append(S(At(day, 23), At(day.AddDays(1), 0, 20)));
+        Tracker.Append(S(At(day.AddDays(1), 0, 30), At(day.AddDays(1), 0, 50)));   // 10 minute pause: same night
+        Tracker.Append(S(At(day.AddDays(1), 9), At(day.AddDays(1), 10)));          // next morning: not that night
+        var night = Store.Day(day, new List<Pw>(), new List<Iv>(), NoPaths());
+        Near(Store.UsedUntil(night), At(day.AddDays(1), 0, 50), "use past midnight ends at 00:50, not 00:00");
+        Clean();
+        Tracker.Append(S(At(day, 20), At(day, 21)));
+        Tracker.Append(S(At(day.AddDays(1), 0, 5), At(day.AddDays(1), 1)));
+        night = Store.Day(day, new List<Pw>(), new List<Iv>(), NoPaths());
+        Near(Store.UsedUntil(night), At(day, 21), "stopped at 21:00 -> stays 21:00");
+
+        Console.WriteLine("\n[Background by time of day]");
+        Check(Enumerable.Range(0, 24).All(h => new[] { true, false }.All(dk => Theme.Sky(h, dk).Length == 3 && Theme.Sky(h, dk).All(c => System.Drawing.ColorTranslator.FromHtml(c).A == 255))), "every hour has 3 valid colors, light and dark");
+        Check(Theme.Sky(4, false)[0] == Theme.Sky(23, false)[0] && Theme.Sky(5, false)[0] != Theme.Sky(4, false)[0] && Theme.Sky(10, false)[0] != Theme.Sky(9, false)[0]
+              && Theme.Sky(16, false)[0] != Theme.Sky(15, false)[0] && Theme.Sky(19, false)[0] == Theme.Sky(23, false)[0], "changes at 05, 10, 16 and 19");
 
         Console.WriteLine("\n[Recovery after power loss]");
         Clean();
@@ -102,6 +121,10 @@ static class Tests
                                  new Pw { T = At(day, 18), Kind = "shutdown" } };
         dd = Store.Day(day, pw2, new List<Iv>(), NoPaths());
         Check(dd.Periods.Count == 2 && dd.Periods[0].End == "crash", "abrupt shutdown detected");
+        var pw3 = new List<Pw> { new Pw { T = At(day.AddDays(-1), 21), Kind = "boot" }, new Pw { T = At(day, 2), Kind = "shutdown" } };
+        dd = Store.Day(day, pw3, new List<Iv>(), NoPaths());
+        Check(dd.Periods.Count == 1 && dd.Periods[0].S == At(day.AddDays(-1), 21) && dd.Periods[0].A == dd.DS,
+              "on since yesterday 21:00: real start kept (shown instead of 00:00)");
 
         Console.WriteLine("\n['Screen Time was turned off' warning]");
         var runs = new List<Iv> { new Iv { S = At(day, 8), E = At(day, 9) }, new Iv { S = At(day, 10), E = At(day, 12) } };
@@ -127,9 +150,29 @@ static class Tests
         Check(Fmt.Short(3599) == "1g 0p" && Fmt.Short(5400) == "1g 30p" && Fmt.Short(150) == "3p", "Short (59m59s rounds to 1g 0p, not 60p)");
         Check(Fmt.HM(At(day, 21, 5)) == "21:05" && Fmt.HM(At(day, 0, 0)) == "00:00", "24-hour clock");
 
+        Console.WriteLine("\n[Sound counts as use]");
+        Check(Tracker.WithSound(600, 1000, 0) == 600, "no sound -> idle as before");
+        Check(Tracker.WithSound(600, 1000, 996) == 4, "video playing in front -> not idle");
+        Check(Tracker.WithSound(600, 1000, 850) == 150, "video ended 150 s ago -> idle from when the sound stopped");
+        Check(Tracker.WithSound(30, 1000, 500) == 30, "recent input still wins");
+        var loud = Audio.LoudPids();
+        Check(loud != null, "reading sound sessions does not crash (" + loud.Count + " playing now)");
+
+        Console.WriteLine("\n[Unusual hours]");
+        var oh = Insights.OddHours(Use(Lite(day, 19, 21), 2, 3), Past(day, 1, 19, 21), 86400);
+        Check(oh[2] && !oh[19] && !oh[20], "little history -> use at 02:00 is unusual, evening is not");
+        oh = Insights.OddHours(Use(Lite(day, 19, 21), 9, 10), Past(day, 7, 19, 21), 86400);
+        Check(oh[9] && !oh[19], "7 days of evening use -> 09:00 is unusual");
+        oh = Insights.OddHours(Use(Lite(day, 1, 2), 19, 20), Past(day, 7, 1, 2), 86400);
+        Check(!oh[1] && oh[19], "night owl: usual 01:00 is fine once learned, 19:00 is not");
+
         Console.WriteLine("\n[AI analysis]");
         var ai = Insights.Day(Lite(day, 19, 21), Past(day, 1, 19, 21), 86400);
-        Check(ai.Count > 0 && ai[0].Mood == Mood.Thinking && Has(ai, "đang học"), "little data -> says it is learning");
+        Check(ai[0].Text.StartsWith("Hôm nay") == false && Has(ai, "nhiều nhất là Học / làm việc (2g 0p)") && Has(ai, "Làm tốt lắm") && !Has(ai, "học được") && !Has(ai, "đã học"), "little data -> comments on the day itself, no learning-progress note");
+        var play = Insights.Day(Use(Lite(day, 19, 19.5), 19.5, 21, "game.exe"), new List<DayLite>(), 86400);
+        Check(Has(play, "Game và giải trí chiếm 75%") && Has(play, "nhiều nhất là Game"), "mostly games -> gentle reminder, no history needed");
+        var brk = Insights.Day(Use(Lite(day, 8, 8.9), 9, 9.9), new List<DayLite>(), 86400);
+        Check(Has(brk, "Có nghỉ xen kẽ"), "regular breaks -> praised");
         var hist = Past(day, 14, 19, 21);                                     // 2 weeks: used 19:00-21:00 every evening
         ai = Insights.Day(Lite(day, 19, 21), hist, 86400);
         Check(Has(ai, "giống thói quen") && !Has(ai, "khung giờ thường ít"), "normal day -> nothing unusual");

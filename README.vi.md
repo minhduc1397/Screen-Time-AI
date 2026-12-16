@@ -38,13 +38,14 @@ Bấm icon Screen Time ở khay hệ thống (cạnh đồng hồ) hoặc lối 
 
 Đầu mỗi tab có **Tíc**, một chiếc đồng hồ báo thức nhỏ, đưa ra 1–2 nhận xét (bấm vào để xem thêm). Tíc **tự học thói quen dùng máy** từ tối đa 28 ngày gần nhất rồi so với ngày đang xem:
 
+- Ngay từ ngày đầu: hôm nay **chủ yếu làm gì**, khen khi phần lớn là học / làm việc hoặc có nghỉ xen kẽ, nhắc nhẹ nghỉ ngơi khi game chiếm phần lớn.
 - Máy bị dùng vào **khung giờ lạ**, tức giờ mà bình thường ít khi có ai dùng (học xác suất dùng máy theo từng giờ, ngày thường và cuối tuần tính riêng).
 - Hôm nay dùng **nhiều hơn / ít hơn** mọi khi, so ở **cùng thời điểm trong ngày**.
 - App bỗng dùng **gấp nhiều lần** bình thường, hoặc app **lần đầu** xuất hiện.
 - Lời khuyên nhẹ: dùng khuya, ngồi liền quá lâu nên nghỉ mắt.
 - Tab Tuần: so với tuần trước, khung giờ hay dùng nhất, ngày dùng nhiều nhất.
 
-Nét mặt Tíc đổi theo nhận xét (vui, bình thường, ngạc nhiên, buồn ngủ, đang suy nghĩ). Mọi phép tính chạy **ngay trên máy**: không cần mạng, không gửi dữ liệu đi đâu. Tíc cần khoảng 7 ngày dữ liệu để nhận xét chuẩn; trước đó Tíc báo là đang học.
+Nét mặt Tíc đổi theo nhận xét (vui, bình thường, ngạc nhiên, buồn ngủ, đang suy nghĩ). Mọi phép tính chạy **ngay trên máy**: không cần mạng, không gửi dữ liệu đi đâu. Từ ngày thứ 3, Tíc bắt đầu so sánh với mọi khi; càng gần 7 ngày càng chuẩn.
 
 ### Chống dùng lén
 
@@ -71,6 +72,7 @@ src/
   App.cs        Khởi động, cài đặt / gỡ cài đặt, đường dẫn
   Lang.cs       Ngôn ngữ: tự chọn + bảng dịch
   Tracker.cs    Bộ ghi chạy ngầm (2 giây/lần) + icon khay hệ thống
+  Audio.cs      App phía trước có đang phát tiếng không (xem video / tay cầm vẫn tính là dùng)
   Data.cs       Đọc dữ liệu đã ghi + nhật ký bật/tắt máy của Windows
   Insights.cs   Phân tích AI: tự học thói quen, tìm điều khác thường, lời khuyên
   View.cs       Giao diện bảng (WinForms + GDI+ vẽ tay, kiểu Windows 11 sáng) + linh vật Tíc

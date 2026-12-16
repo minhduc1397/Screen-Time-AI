@@ -40,13 +40,14 @@ Click the Screen Time icon in the system tray (next to the clock) or the Desktop
 
 At the top of each tab, **Tíc**, a little alarm-clock mascot, gives 1–2 short insights (click for more). Tíc **learns your usage habits** from up to the last 28 days and compares them with the day you're viewing:
 
+- From day one: **what the day was mostly about**, praise for study / work or regular breaks, and a gentle reminder to take breaks when games dominate.
 - The PC was used at an **unusual time**, an hour when it normally isn't used. Tíc learns the chance of use for each hour of the day, with weekdays and weekends weighted separately.
 - Today's usage is **higher or lower** than usual, compared at the **same time of day**.
 - An app is used **several times more** than usual, or an app shows up **for the first time**.
 - Gentle tips: late-night use, or sitting too long without a break.
 - Week tab: comparison with last week, busiest hours, busiest day.
 
-Tíc's face changes with the insight: happy, calm, surprised, sleepy or thinking. Everything runs **on your PC**: no internet, and no data is sent anywhere. Tíc needs about 7 days of data for good insights and says it is still learning until then.
+Tíc's face changes with the insight: happy, calm, surprised, sleepy or thinking. Everything runs **on your PC**: no internet, and no data is sent anywhere. Comparisons with your usual start after 3 days of data and get better up to about 7 days.
 
 ### Catching sneaky use
 
@@ -73,6 +74,7 @@ src/
   App.cs        Startup, install / uninstall, paths
   Lang.cs       Languages: detection + translation table
   Tracker.cs    Background tracker (every 2 seconds) + tray icon
+  Audio.cs      Is the app in front playing sound? (video / gamepad counts as use)
   Data.cs       Reads recorded data + Windows power on/off events
   Insights.cs   AI analysis: learns habits, finds unusual usage, gives tips
   View.cs       Panel UI (WinForms + hand-drawn GDI+, light Windows 11 style) + Tíc mascot

@@ -19,8 +19,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Screen Time")]
 [assembly: AssemblyDescription("Screen Time")]
 [assembly: AssemblyCompany("Screen Time")]
-[assembly: AssemblyVersion("3.3.1.0")]
-[assembly: AssemblyFileVersion("3.3.1.0")]
+[assembly: AssemblyVersion("3.4.0.0")]
+[assembly: AssemblyFileVersion("3.4.0.0")]
 
 static class Paths
 {
@@ -214,7 +214,7 @@ static class Setup
         {
             k.SetValue("DisplayName", "Screen Time");
             k.SetValue("DisplayIcon", Paths.ExePath + ",0");
-            k.SetValue("DisplayVersion", "3.3.1");
+            k.SetValue("DisplayVersion", "3.4");
             k.SetValue("Publisher", "Screen Time");
             k.SetValue("InstallLocation", Paths.InstallDir);
             k.SetValue("UninstallString", "\"" + Paths.ExePath + "\" --uninstall");
@@ -272,7 +272,7 @@ class SetupForm : Form
         bInstall = new Button { Text = update ? I18n.L("Cập nhật", "Update") : I18n.L("Cài đặt", "Install"), Size = new Size(S(120), S(36)), Location = new Point(S(312), S(242)), FlatStyle = FlatStyle.Flat, BackColor = Theme.Accent, ForeColor = Color.White, Font = new Font(Theme.TextFamily, 10f, FontStyle.Bold), Cursor = Cursors.Hand };
         bInstall.FlatAppearance.BorderSize = 0;
         bCancel = new Button { Text = I18n.L("Hủy", "Cancel"), Size = new Size(S(100), S(36)), Location = new Point(S(200), S(242)), FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Theme.Text, Cursor = Cursors.Hand };
-        bCancel.FlatAppearance.BorderColor = Theme.Line;
+        bCancel.FlatAppearance.BorderColor = Theme.TipLine;
         bCancel.Click += (s, e) => Close();
         bInstall.Click += (s, e) =>
         {
@@ -303,7 +303,7 @@ class SetupForm : Form
         using (var f = new Font(Theme.TextFamily, 12.5f * sc, GraphicsUnit.Pixel))
         using (var b = new SolidBrush(Theme.Muted))
         {
-            g.DrawString(I18n.L("Phiên bản 3.3", "Version 3.3"), f, b, S(98), S(60));
+            g.DrawString(I18n.L("Phiên bản 3.4", "Version 3.4"), f, b, S(98), S(60));
             g.DrawString(I18n.L("Ghi lại máy được mở lúc nào, dùng bao lâu và dùng app gì.\nDữ liệu chỉ lưu trên máy này, không gửi đi đâu.", "Records when this PC is turned on, how long it is used and which apps.\nData stays on this PC and is never sent anywhere."),
                 f, b, new RectangleF(S(28), S(98), S(410), S(44)));
         }
