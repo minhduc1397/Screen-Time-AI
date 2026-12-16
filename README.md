@@ -9,7 +9,7 @@ One small installer, a very light background tracker, and all data stays on your
 
 ---
 
-> **Note:** the app's interface is currently in **Vietnamese** only.
+Available in **Tiếng Việt, English, 中文, 日本語, 한국어, Español, Français**, with **light and dark** mode.
 
 ## Download and install
 
@@ -32,6 +32,8 @@ Click the Screen Time icon in the system tray (next to the clock) or the Desktop
 
 - Change day: **‹ ›** buttons or **← →** keys. Click the date label to go back to today.
 - Close: **✕** button, **Esc**, or click outside. The panel doesn't show in Alt+Tab or the taskbar, and the tracker keeps running.
+- Top-right of the panel: language picker (e.g. **EN ▾**) and the **light / dark** switch (moon / sun) next to ✕. Both are remembered.
+- Language is chosen automatically (Vietnamese if Vietnamese is installed in Windows, otherwise the Windows display language, otherwise English) and can also be changed from the tray icon menu.
 - Right-click the tray icon → quit Screen Time to stop tracking.
 
 ### Tíc, the AI assistant
@@ -69,12 +71,13 @@ Tíc's face changes with the insight: happy, calm, surprised, sleepy or thinking
 ```
 src/
   App.cs        Startup, install / uninstall, paths
+  Lang.cs       Languages: detection + translation table
   Tracker.cs    Background tracker (every 2 seconds) + tray icon
   Data.cs       Reads recorded data + Windows power on/off events
   Insights.cs   AI analysis: learns habits, finds unusual usage, gives tips
   View.cs       Panel UI (WinForms + hand-drawn GDI+, light Windows 11 style) + Tíc mascot
 tests/
-  Tests.cs      Automated tests for recording, reading and analysis (42 checks)
+  Tests.cs      Automated tests for recording, reading and analysis (48 checks, incl. a check that every text is translated)
 tools/
   build.ps1     Builds dist/ScreenTime-Setup.exe
   test.ps1      Runs the automated tests

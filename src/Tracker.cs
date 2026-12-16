@@ -47,10 +47,10 @@ static class Apps
         {"explorer.exe","File Explorer"},{"code.exe","VS Code"},{"claude.exe","Claude"},{"discord.exe","Discord"},
         {"zalo.exe","Zalo"},{"spotify.exe","Spotify"},{"winword.exe","Word"},{"excel.exe","Excel"},{"powerpnt.exe","PowerPoint"},
         {"matlab.exe","MATLAB"},{"garena.exe","Garena"},{"riotclientservices.exe","Riot Client"},{"riotclientux.exe","Riot Client"},
-        {"leagueclient.exe","Liên Minh Huyền Thoại"},{"league of legends.exe","Liên Minh Huyền Thoại"},
+        {"leagueclient.exe","Liên Minh Huyền Thoại"},{"riot client.exe","Riot Client"},{"league of legends.exe","Liên Minh Huyền Thoại"},
         {"valorant-win64-shipping.exe","VALORANT"},{"steam.exe","Steam"},{"steamwebhelper.exe","Steam"},{"tslgame.exe","PUBG"},
         {"crossfire.exe","Đột Kích"},{"windowsterminal.exe","Terminal"},{"powershell.exe","PowerShell"},{"cmd.exe","Command Prompt"},
-        {"taskmgr.exe","Task Manager"},{"systemsettings.exe","Cài đặt"},{"mumunxdevice.exe","MuMu Player"},{"mumuplayer.exe","MuMu Player"},
+        {"taskmgr.exe","Task Manager"},{"systemsettings.exe",I18n.L("Cài đặt", "Settings")},{"mumunxdevice.exe","MuMu Player"},{"mumuplayer.exe","MuMu Player"},
         {"mumunxmain.exe","MuMu Player"},{"hd-player.exe","BlueStacks"},{"dnplayer.exe","LDPlayer"},{"nox.exe","NoxPlayer"},{"memu.exe","MEmu"},
         {"screentime.exe","Screen Time"},{"ultraviewer_desktop.exe","UltraViewer"},{"notepad.exe","Notepad"}
     };
@@ -59,14 +59,16 @@ static class Apps
 
     static Apps()
     {
-        Add("game", "robloxplayerbeta.exe robloxstudiobeta.exe windows10universal.exe garena.exe riotclientservices.exe riotclientux.exe leagueclient.exe|league of legends.exe|valorant-win64-shipping.exe steam.exe steamwebhelper.exe tslgame.exe crossfire.exe minecraft.exe javaw.exe epicgameslauncher.exe genshinimpact.exe cs2.exe dota2.exe mumunxdevice.exe mumuplayer.exe mumunxmain.exe hd-player.exe dnplayer.exe nox.exe memu.exe velocity.exe");
+        Add("game", "robloxplayerbeta.exe robloxstudiobeta.exe windows10universal.exe garena.exe riotclientservices.exe riotclientux.exe leagueclient.exe leagueclientux.exe leagueclientuxrender.exe valorant-win64-shipping.exe steam.exe steamwebhelper.exe tslgame.exe crossfire.exe minecraft.exe javaw.exe epicgameslauncher.exe genshinimpact.exe cs2.exe dota2.exe mumunxdevice.exe mumuplayer.exe mumunxmain.exe hd-player.exe dnplayer.exe nox.exe memu.exe velocity.exe");
+        // exe names that contain spaces
+        foreach (var e in new[] { "league of legends.exe", "riot client.exe" }) Cats[e] = "game";
         Add("web", "chrome.exe msedge.exe brave.exe firefox.exe opera.exe coccoc.exe");
         Add("chat", "discord.exe zalo.exe telegram.exe messenger.exe ms-teams.exe slack.exe");
         Add("work", "code.exe claude.exe winword.exe excel.exe powerpnt.exe matlab.exe python.exe pythonw.exe windowsterminal.exe powershell.exe cmd.exe notepad.exe notepad++.exe acrord32.exe acrobat.exe devenv.exe pycharm64.exe onenote.exe mathtype.exe");
         Add("media", "spotify.exe vlc.exe fxsound.exe wmplayer.exe music.ui.exe video.ui.exe");
         Add("system", "explorer.exe searchhost.exe shellexperiencehost.exe startmenuexperiencehost.exe applicationframehost.exe taskmgr.exe systemsettings.exe shellhost.exe textinputhost.exe widgetboard.exe screentime.exe");
     }
-    static void Add(string cat, string list) { foreach (var e in list.Split(new[] { ' ', '|' }, StringSplitOptions.RemoveEmptyEntries)) Cats[e] = cat; }
+    static void Add(string cat, string list) { foreach (var e in list.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) Cats[e] = cat; }
 
     public static string Category(string exe, string title)
     {
@@ -223,8 +225,8 @@ class Tracker
         lastTick = now;
         if (++ticks % 5 == 0) pathCache.Clear();
 
-        string state = "active", cat = "system", exe = "", app = "Màn hình chính", title = "";
-        if (IsLocked()) { state = "locked"; cat = "locked"; app = "Khóa màn hình"; }
+        string state = "active", cat = "system", exe = "", app = I18n.L("Màn hình chính", "Desktop"), title = "";
+        if (IsLocked()) { state = "locked"; cat = "locked"; app = I18n.L("Khóa màn hình", "Lock screen"); }
         else
         {
             IntPtr h = Native.GetForegroundWindow();
@@ -236,7 +238,7 @@ class Tracker
                 if (path != "")
                 {
                     exe = Path.GetFileName(path).ToLowerInvariant();
-                    if (exe == "lockapp.exe") { state = "locked"; cat = "locked"; app = "Khóa màn hình"; exe = ""; title = ""; }
+                    if (exe == "lockapp.exe") { state = "locked"; cat = "locked"; app = I18n.L("Khóa màn hình", "Lock screen"); exe = ""; title = ""; }
                     else
                     {
                         app = Apps.Name(path); cat = Apps.Category(exe, title);
@@ -352,16 +354,11 @@ class TrayApp : ApplicationContext
 
     TrayApp()
     {
-        var menu = new ContextMenuStrip { ShowImageMargin = false, Font = new Font(Theme.TextFamily, 9.5f) };
-        var open = menu.Items.Add("Mở Screen Time", null, (s, e) => OpenUI());
-        open.Font = new Font(open.Font, FontStyle.Bold);
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Tắt hẳn Screen Time (ngừng ghi)", null, (s, e) => ExitApp());
-        icon = new NotifyIcon { Icon = Native.AppIcon(SystemInformation.SmallIconSize.Width), Text = "Screen Time", ContextMenuStrip = menu, Visible = true };
+        icon = new NotifyIcon { Icon = Native.AppIcon(SystemInformation.SmallIconSize.Width), Text = "Screen Time", ContextMenuStrip = BuildMenu(), Visible = true };
         icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenUI(); };
 
         tick.Tick += (s, e) => { try { tracker.Tick(); } catch { } };
-        slow.Tick += (s, e) => { UpdateTip(); Native.EmptyWorkingSet(Native.GetCurrentProcess()); };
+        slow.Tick += (s, e) => { if (I18n.Refresh()) SetLang(null); UpdateTip(); Native.EmptyWorkingSet(Native.GetCurrentProcess()); };
         tick.Start(); slow.Start();
         tracker.Tick(); UpdateTip();
 
@@ -376,11 +373,42 @@ class TrayApp : ApplicationContext
         if (e.Mode == PowerModes.Suspend) tracker.Suspend();
     }
 
+    ContextMenuStrip BuildMenu()
+    {
+        var menu = new ContextMenuStrip { ShowImageMargin = false, Font = new Font(Theme.TextFamily, 9.5f) };
+        var open = menu.Items.Add(I18n.L("Mở Screen Time", "Open Screen Time"), null, (s, e) => OpenUI());
+        open.Font = new Font(open.Font, FontStyle.Bold);
+        var lang = new ToolStripMenuItem(I18n.L("Ngôn ngữ", "Language"));
+        string cur = I18n.Setting;
+        var opts = new List<string[]> { new[] { "auto", I18n.L("Tự động", "Automatic") } };
+        opts.AddRange(I18n.Langs);
+        foreach (var o in opts)
+        {
+            string v = o[0];
+            var it = new ToolStripMenuItem((v == cur ? "✓  " : "     ") + o[1]);
+            it.Click += (s, e) => SetLang(v);
+            lang.DropDownItems.Add(it);
+        }
+        menu.Items.Add(lang);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(I18n.L("Tắt hẳn Screen Time (ngừng ghi)", "Quit Screen Time (stop recording)"), null, (s, e) => ExitApp());
+        return menu;
+    }
+
+    void SetLang(string v)
+    {
+        if (v != null) I18n.Setting = v;
+        var old = icon.ContextMenuStrip;
+        icon.ContextMenuStrip = BuildMenu();
+        if (old != null) old.Dispose();
+        UpdateTip();
+    }
+
     void UpdateTip()
     {
         double t = tracker.TodayActive();
         int h = (int)(t / 3600), m = (int)(t % 3600 / 60);
-        string txt = "Screen Time · hôm nay " + (h > 0 ? h + " giờ " + m + " phút" : m + " phút");
+        string txt = "Screen Time · " + I18n.F("hôm nay {0}", "today {0}", Fmt.Dur(h * 3600 + m * 60));
         icon.Text = txt.Length > 63 ? txt.Substring(0, 63) : txt;
     }
 

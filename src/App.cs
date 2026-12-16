@@ -19,8 +19,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Screen Time")]
 [assembly: AssemblyDescription("Screen Time")]
 [assembly: AssemblyCompany("Screen Time")]
-[assembly: AssemblyVersion("3.2.0.0")]
-[assembly: AssemblyFileVersion("3.2.0.0")]
+[assembly: AssemblyVersion("3.3.1.0")]
+[assembly: AssemblyFileVersion("3.3.1.0")]
 
 static class Paths
 {
@@ -122,7 +122,7 @@ static class Program
 
         if (arg == "--uninstall") { Native.SetProcessDPIAware(); Setup.Uninstall(); return; }
         if (arg == "--background") { TrayApp.Run(); return; }
-        if (arg == "--install") { Native.SetProcessDPIAware(); Setup.Install(true, true); return; }   // silent install
+        if (arg == "--install") { Native.SetProcessDPIAware(); Setup.Install(true, true, false); return; }   // silent install (does not open the panel)
         Native.SetProcessDPIAware();
         if (!installed) { Application.Run(new SetupForm()); return; }
 
@@ -177,7 +177,7 @@ static class Setup
         s.Arguments = args;
         s.WorkingDirectory = Path.GetDirectoryName(target);
         s.IconLocation = target + ",0";
-        s.Description = "Xem thời gian dùng máy";
+        s.Description = I18n.L("Xem thời gian dùng máy", "See how this PC is used");
         s.Save();
         Marshal.FinalReleaseComObject(s);
         Marshal.FinalReleaseComObject(sh);
@@ -190,7 +190,7 @@ static class Setup
             if (p.Id != me) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
     }
 
-    public static void Install(bool desktop, bool autostart)
+    public static void Install(bool desktop, bool autostart, bool openPanel = true)
     {
         KillOthers();
         Directory.CreateDirectory(Paths.InstallDir);
@@ -214,7 +214,7 @@ static class Setup
         {
             k.SetValue("DisplayName", "Screen Time");
             k.SetValue("DisplayIcon", Paths.ExePath + ",0");
-            k.SetValue("DisplayVersion", "3.2");
+            k.SetValue("DisplayVersion", "3.3.1");
             k.SetValue("Publisher", "Screen Time");
             k.SetValue("InstallLocation", Paths.InstallDir);
             k.SetValue("UninstallString", "\"" + Paths.ExePath + "\" --uninstall");
@@ -224,14 +224,15 @@ static class Setup
         }
         Native.SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);   // make Explorer redraw icons
         Process.Start(new ProcessStartInfo(Paths.ExePath, "--background") { UseShellExecute = false, WorkingDirectory = Paths.InstallDir });
+        if (!openPanel) return;
         Native.AllowSetForegroundWindow(-1);
         Process.Start(new ProcessStartInfo(Paths.ExePath) { UseShellExecute = false, WorkingDirectory = Paths.InstallDir });
     }
 
     public static void Uninstall()
     {
-        if (MessageBox.Show("Gỡ Screen Time khỏi máy này?\n\nToàn bộ lịch sử thời gian dùng máy đã ghi cũng sẽ bị xóa.",
-                "Gỡ cài đặt Screen Time", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (MessageBox.Show(I18n.L("Gỡ Screen Time khỏi máy này?\n\nToàn bộ lịch sử thời gian dùng máy đã ghi cũng sẽ bị xóa.", "Remove Screen Time from this PC?\n\nAll recorded usage history will be deleted too."),
+                I18n.L("Gỡ cài đặt Screen Time", "Uninstall Screen Time"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         KillOthers();
         try { using (var k = Registry.CurrentUser.OpenSubKey(Paths.RunKey, true)) if (k != null) k.DeleteValue("ScreenTime", false); } catch { }
         try { Registry.CurrentUser.DeleteSubKeyTree(Paths.UninstallKey, false); } catch { }
@@ -241,7 +242,7 @@ static class Setup
         // delete the folder after this process exits (a running exe cannot delete itself)
         Process.Start(new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"" + Paths.InstallDir + "\"")
         { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
-        MessageBox.Show("Đã gỡ Screen Time.", "Screen Time", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(I18n.L("Đã gỡ Screen Time.", "Screen Time has been removed."), "Screen Time", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 }
 
@@ -256,7 +257,7 @@ class SetupForm : Form
     {
         using (var g = CreateGraphics()) sc = g.DpiX / 96f;
         bool update = File.Exists(Paths.ExePath);
-        Text = "Cài đặt Screen Time";
+        Text = I18n.L("Cài đặt Screen Time", "Install Screen Time");
         Icon = Native.AppIcon(32);
         big = Native.AppIcon(64);
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
@@ -266,21 +267,21 @@ class SetupForm : Form
         ClientSize = new Size(S(460), S(300));
         DoubleBuffered = true;
 
-        cbDesktop = new CheckBox { Text = "Tạo lối tắt trên Desktop", Checked = true, AutoSize = true, Location = new Point(S(28), S(150)), BackColor = Theme.Bg };
-        cbAuto = new CheckBox { Text = "Tự chạy ngầm khi mở máy (để ghi lại thời gian dùng)", Checked = true, AutoSize = true, Location = new Point(S(28), S(180)), BackColor = Theme.Bg };
-        bInstall = new Button { Text = update ? "Cập nhật" : "Cài đặt", Size = new Size(S(120), S(36)), Location = new Point(S(312), S(242)), FlatStyle = FlatStyle.Flat, BackColor = Theme.Accent, ForeColor = Color.White, Font = new Font(Theme.TextFamily, 10f, FontStyle.Bold), Cursor = Cursors.Hand };
+        cbDesktop = new CheckBox { Text = I18n.L("Tạo lối tắt trên Desktop", "Create a Desktop shortcut"), Checked = true, AutoSize = true, Location = new Point(S(28), S(150)), BackColor = Theme.Bg };
+        cbAuto = new CheckBox { Text = I18n.L("Tự chạy ngầm khi mở máy (để ghi lại thời gian dùng)", "Run in the background at sign-in (to record usage)"), Checked = true, AutoSize = true, Location = new Point(S(28), S(180)), BackColor = Theme.Bg };
+        bInstall = new Button { Text = update ? I18n.L("Cập nhật", "Update") : I18n.L("Cài đặt", "Install"), Size = new Size(S(120), S(36)), Location = new Point(S(312), S(242)), FlatStyle = FlatStyle.Flat, BackColor = Theme.Accent, ForeColor = Color.White, Font = new Font(Theme.TextFamily, 10f, FontStyle.Bold), Cursor = Cursors.Hand };
         bInstall.FlatAppearance.BorderSize = 0;
-        bCancel = new Button { Text = "Hủy", Size = new Size(S(100), S(36)), Location = new Point(S(200), S(242)), FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Theme.Text, Cursor = Cursors.Hand };
+        bCancel = new Button { Text = I18n.L("Hủy", "Cancel"), Size = new Size(S(100), S(36)), Location = new Point(S(200), S(242)), FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Theme.Text, Cursor = Cursors.Hand };
         bCancel.FlatAppearance.BorderColor = Theme.Line;
         bCancel.Click += (s, e) => Close();
         bInstall.Click += (s, e) =>
         {
-            bInstall.Enabled = false; bInstall.Text = "Đang cài…"; Refresh();
+            bInstall.Enabled = false; bInstall.Text = I18n.L("Đang cài…", "Installing…"); Refresh();
             try { Setup.Install(cbDesktop.Checked, cbAuto.Checked); Close(); }
             catch (Exception ex)
             {
-                MessageBox.Show("Không cài được: " + ex.Message, "Screen Time", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                bInstall.Enabled = true; bInstall.Text = "Thử lại";
+                MessageBox.Show(I18n.L("Không cài được: ", "Could not install: ") + ex.Message, "Screen Time", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                bInstall.Enabled = true; bInstall.Text = I18n.L("Thử lại", "Retry");
             }
         };
         Controls.AddRange(new Control[] { cbDesktop, cbAuto, bInstall, bCancel });
@@ -302,8 +303,8 @@ class SetupForm : Form
         using (var f = new Font(Theme.TextFamily, 12.5f * sc, GraphicsUnit.Pixel))
         using (var b = new SolidBrush(Theme.Muted))
         {
-            g.DrawString("Phiên bản 3.2", f, b, S(98), S(60));
-            g.DrawString("Ghi lại máy được mở lúc nào, dùng bao lâu và dùng app gì.\nDữ liệu chỉ lưu trên máy này, không gửi đi đâu.",
+            g.DrawString(I18n.L("Phiên bản 3.3", "Version 3.3"), f, b, S(98), S(60));
+            g.DrawString(I18n.L("Ghi lại máy được mở lúc nào, dùng bao lâu và dùng app gì.\nDữ liệu chỉ lưu trên máy này, không gửi đi đâu.", "Records when this PC is turned on, how long it is used and which apps.\nData stays on this PC and is never sent anywhere."),
                 f, b, new RectangleF(S(28), S(98), S(410), S(44)));
         }
     }

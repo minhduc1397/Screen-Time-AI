@@ -10,6 +10,7 @@ $src = @(Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object Ful
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:Microsoft.CSharp.dll $src
 if ($LASTEXITCODE -ne 0) { throw 'Building the tests failed' }
 $env:SCREENTIME_DATA = Join-Path $tmp 'data'
+$env:SCREENTIME_SRC = Join-Path $root 'src'
 try { & $exe; $code = $LASTEXITCODE }
-finally { Remove-Item Env:SCREENTIME_DATA; Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+finally { Remove-Item Env:SCREENTIME_DATA, Env:SCREENTIME_SRC; Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 exit $code

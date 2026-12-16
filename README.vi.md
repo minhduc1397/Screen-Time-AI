@@ -30,6 +30,8 @@ Bấm icon Screen Time ở khay hệ thống (cạnh đồng hồ) hoặc lối 
 
 - Đổi ngày: nút **‹ ›** hoặc phím **← →**; bấm vào chữ ngày để về hôm nay.
 - Đóng: nút **✕**, phím **Esc** hoặc bấm ra ngoài. Bảng không hiện trong Alt+Tab / taskbar; bộ ghi vẫn chạy ngầm.
+- Góc trên bên phải bảng, cạnh nút ✕: nút chọn **ngôn ngữ** (ví dụ **VI ▾**) và nút **sáng / tối** (mặt trăng / mặt trời). App nhớ lựa chọn của bạn.
+- Có 7 ngôn ngữ: Tiếng Việt, English, 中文, 日本語, 한국어, Español, Français. Mặc định tự chọn: máy có cài tiếng Việt thì hiện tiếng Việt, không thì theo ngôn ngữ Windows. Đổi được cả trong menu icon khay.
 - Chuột phải icon khay → **Tắt hẳn Screen Time** để ngừng ghi.
 
 ### Tíc — trợ lý phân tích AI
@@ -67,12 +69,13 @@ Nét mặt Tíc đổi theo nhận xét (vui, bình thường, ngạc nhiên, bu
 ```
 src/
   App.cs        Khởi động, cài đặt / gỡ cài đặt, đường dẫn
+  Lang.cs       Ngôn ngữ: tự chọn + bảng dịch
   Tracker.cs    Bộ ghi chạy ngầm (2 giây/lần) + icon khay hệ thống
   Data.cs       Đọc dữ liệu đã ghi + nhật ký bật/tắt máy của Windows
   Insights.cs   Phân tích AI: tự học thói quen, tìm điều khác thường, lời khuyên
   View.cs       Giao diện bảng (WinForms + GDI+ vẽ tay, kiểu Windows 11 sáng) + linh vật Tíc
 tests/
-  Tests.cs      Kiểm tra tự động phần ghi / đọc dữ liệu và phân tích (42 bài)
+  Tests.cs      Kiểm tra tự động phần ghi / đọc dữ liệu và phân tích (48 bài, có bài soát chữ nào chưa dịch)
 tools/
   build.ps1     Đóng gói thành dist/ScreenTime-Setup.exe
   test.ps1      Chạy kiểm tra tự động

@@ -40,6 +40,7 @@ static class Tests
 
     static int Main()
     {
+        I18n.Lang = "vi";
         Directory.CreateDirectory(Paths.DataDir);
         Console.WriteLine("Test data folder: " + Paths.DataDir);
         var day = new DateTime(2026, 12, 10);
@@ -152,6 +153,35 @@ static class Tests
         Near(Lite(day, 1, 3).UpTo(2.5 * 3600), 1.5 * 3600, "UpTo is correct mid-hour");
         var wkA = Insights.Week(Past(day.AddDays(1), 7, 19, 22), Past(day.AddDays(-6), 7, 19, 21));
         Check(Has(wkA, "tăng 50%") && Has(wkA, "19:00–21:00"), "week: vs last week + busiest hours");
+
+        Console.WriteLine("\n[App categories]");
+        Check(Apps.Category("League of Legends.exe", "") == "game" && Apps.Category("LeagueClientUx.exe", "") == "game"
+              && Apps.Category("Riot Client.exe", "") == "game", "League of Legends / Riot (names with spaces) -> Games");
+        Check(Apps.Category("chrome.exe", "Roblox - YouTube") == "fun" && Apps.Category("chrome.exe", "Docs") == "web", "browser + title -> entertainment / web");
+        Clean();
+        Tracker.Append(S(At(day, 20), At(day, 21), exe: "league of legends.exe", app: "LoL", cat: "other"));
+        Check(Store.Day(day, new List<Pw>(), new List<Iv>(), NoPaths()).ByCat.ContainsKey("game"), "old data saved as 'other' is shown as Games");
+
+        Console.WriteLine("\n[Languages]");
+        var missing = new List<string>();
+        var src = Environment.GetEnvironmentVariable("SCREENTIME_SRC");
+        foreach (var f in Directory.GetFiles(src, "*.cs").Where(fn => !fn.EndsWith("Lang.cs")))
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f),
+                     @"I18n\.[LF]\(\s*""(?:[^""\\]|\\.)*"",\s*""((?:[^""\\]|\\.)*)"""))
+            {
+                string en = m.Groups[1].Value.Replace("\\n", "\n");
+                if (!I18n.Has(en) && !missing.Contains(en)) missing.Add(en);
+            }
+        Check(missing.Count == 0, "every text has a translation" + (missing.Count > 0 ? ": " + string.Join(" | ", missing) : ""));
+        I18n.Lang = "en";
+        Check(Fmt.Dur(3720) == "1 hr 2 min" && Fmt.Short(5400) == "1h 30m" && Theme.CatName("work") == "Study / work", "English units and names");
+        Check(Has(Insights.Day(Lite(day, 15, 21), hist, 86400), "4h 0m more than usual"), "English insight");
+        I18n.Lang = "ja";
+        Check(Fmt.Dur(3720) == "1時間 2分" && Fmt.DowLong[1] == "月曜日", "Japanese units and days");
+        Check(Has(Insights.Day(Lite(day, 15, 21), hist, 86400), "いつもより"), "Japanese insight");
+        I18n.Lang = "fr";
+        Check(Has(Insights.Week(Past(day.AddDays(1), 7, 19, 22), Past(day.AddDays(-6), 7, 19, 21)), "a augmenté de 50 %"), "French week insight");
+        I18n.Lang = "vi";
 
         Clean();
         Console.WriteLine("\nResult: " + pass + " passed, " + fail + " failed");

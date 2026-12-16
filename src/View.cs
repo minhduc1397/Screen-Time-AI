@@ -11,23 +11,66 @@ using System.Windows.Forms;
 
 static class Theme
 {
-    public static readonly Color Bg = Hex("#f3f3f3"), Card = Color.White, Hover = Hex("#f6f7f9"), Line = Hex("#e6e6e6"),
-        Track = Hex("#ececec"), Text = Hex("#1b1b1b"), Muted = Hex("#5f6368"), Dim = Hex("#9aa0a6"),
-        Accent = Hex("#0067c0"), AccentSoft = Hex("#e8f1fb"), Red = Hex("#c42b1c"), RedSoft = Hex("#fdecec"),
-        Green = Hex("#0f9d58"), Seg = Hex("#e8e8e8"), OnBar = Hex("#7fb3e6");
+    public static Color Bg, Card, Hover, Line, Track, Text, Muted, Dim, Accent, AccentSoft, OnAccent, Red, RedSoft, RedLine,
+        Green, Seg, OnBar, OnBarFill, TipLine;
+    public static bool Dark;
+    static Theme() { Apply(Saved()); }
+
+    // light (default) or dark, chosen by the user and saved in HKCU\Software\ScreenTime
+    public static bool Saved()
+    {
+        try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(I18n.Key)) return k != null && (k.GetValue("Theme") as string) == "dark"; }
+        catch { return false; }
+    }
+    public static void Save(bool dark)
+    {
+        try { using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(I18n.Key)) k.SetValue("Theme", dark ? "dark" : "light"); } catch { }
+        Apply(dark);
+    }
+    public static void Apply(bool dark)
+    {
+        Dark = dark;
+        if (!dark)
+        {
+            Bg = Hex("#f3f3f3"); Card = Color.White; Hover = Hex("#f6f7f9"); Line = Hex("#e6e6e6"); Track = Hex("#ececec");
+            Text = Hex("#1b1b1b"); Muted = Hex("#5f6368"); Dim = Hex("#9aa0a6");
+            Accent = Hex("#0067c0"); AccentSoft = Hex("#e8f1fb"); OnAccent = Color.White;
+            Red = Hex("#c42b1c"); RedSoft = Hex("#fdecec"); RedLine = Hex("#f3c0bd");
+            Green = Hex("#0f9d58"); Seg = Hex("#e8e8e8"); OnBar = Hex("#7fb3e6"); OnBarFill = Hex("#e3edf8"); TipLine = Hex("#d9d9d9");
+        }
+        else
+        {
+            Bg = Hex("#1c1c1c"); Card = Hex("#2b2b2b"); Hover = Hex("#353535"); Line = Hex("#3b3b3b"); Track = Hex("#3a3a3a");
+            Text = Hex("#f3f3f3"); Muted = Hex("#b4b4b4"); Dim = Hex("#868686");
+            Accent = Hex("#4cc2ff"); AccentSoft = Hex("#1d3646"); OnAccent = Hex("#0a1a24");
+            Red = Hex("#ff7a6b"); RedSoft = Hex("#3d2422"); RedLine = Hex("#6b3a35");
+            Green = Hex("#4cd98b"); Seg = Hex("#333333"); OnBar = Hex("#4f7fae"); OnBarFill = Hex("#24323f"); TipLine = Hex("#4a4a4a");
+        }
+    }
     public static readonly string[] Order = { "work", "web", "fun", "game", "chat", "media", "system", "other" };
-    static readonly Dictionary<string, string> names = new Dictionary<string, string> {
-        {"game","Game"},{"fun","Giải trí"},{"web","Lướt web"},{"chat","Nhắn tin"},{"work","Học / làm việc"},
-        {"media","Nhạc / video"},{"system","Hệ thống"},{"other","Khác"} };
+    static readonly Dictionary<string, string[]> names = new Dictionary<string, string[]> {
+        {"game",new[]{"Game","Games"}},{"fun",new[]{"Giải trí","Entertainment"}},{"web",new[]{"Lướt web","Web"}},{"chat",new[]{"Nhắn tin","Chat"}},
+        {"work",new[]{"Học / làm việc","Study / work"}},{"media",new[]{"Nhạc / video","Music / video"}},{"system",new[]{"Hệ thống","System"}},{"other",new[]{"Khác","Other"}} };
     static readonly Dictionary<string, Color> colors = new Dictionary<string, Color> {
         {"game",Hex("#e5484d")},{"fun",Hex("#f5a524")},{"web",Hex("#2f86eb")},{"chat",Hex("#8e6cef")},
         {"work",Hex("#12a37f")},{"media",Hex("#e0559c")},{"system",Hex("#9aa3ae")},{"other",Hex("#b9c0c8")} };
-    public static readonly string DisplayFamily = Pick("Segoe UI Variable Display", "Segoe UI");
-    public static readonly string TextFamily = Pick("Segoe UI Variable Text", "Segoe UI");
+    static readonly string latinDisplay = Pick("Segoe UI Variable Display", "Segoe UI"), latinText = Pick("Segoe UI Variable Text", "Segoe UI");
+    static readonly Dictionary<string, string> cjk = new Dictionary<string, string>();
+    // Chinese / Japanese / Korean use the Windows font made for that script (one consistent look)
+    static string Cjk()
+    {
+        string want = I18n.Lang == "zh" ? "Microsoft YaHei UI" : I18n.Lang == "ja" ? "Yu Gothic UI" : I18n.Lang == "ko" ? "Malgun Gothic" : null;
+        if (want == null) return null;
+        string f;
+        if (!cjk.TryGetValue(want, out f)) { f = Pick(want, null); cjk[want] = f; }
+        return f;
+    }
+    public static string DisplayFamily { get { return Cjk() ?? latinDisplay; } }
+    public static string TextFamily { get { return Cjk() ?? latinText; } }
 
     public static Color Hex(string h) { return ColorTranslator.FromHtml(h); }
     public static Color Cat(string k) { Color c; return k != null && colors.TryGetValue(k, out c) ? c : colors["other"]; }
-    public static string CatName(string k) { string n; return k != null && names.TryGetValue(k, out n) ? n : "Khác"; }
+    public static string CatName(string k) { string[] n; return k != null && names.TryGetValue(k, out n) ? I18n.L(n[0], n[1]) : I18n.L("Khác", "Other"); }
     static string Pick(string want, string fallback)
     {
         using (var fc = new InstalledFontCollection())
@@ -45,24 +88,26 @@ static class Fmt
     }
     public static string Dur(double sec)
     {
-        if (sec < 60) return (int)Math.Round(Math.Max(0, sec), MidpointRounding.AwayFromZero) + " giây";
+        if (sec < 60) return (int)Math.Round(Math.Max(0, sec), MidpointRounding.AwayFromZero) + I18n.L(" giây", " sec");
         int h, m; Split(sec, out h, out m);
-        return h > 0 ? h + " giờ" + (m > 0 ? " " + m + " phút" : "") : m + " phút";
+        string hr = I18n.L(" giờ", " hr"), mn = I18n.L(" phút", " min");
+        return h > 0 ? h + hr + (m > 0 ? " " + m + mn : "") : m + mn;
     }
     public static string Short(double sec)
     {
         if (sec < 60) return (int)Math.Round(Math.Max(0, sec), MidpointRounding.AwayFromZero) + "s";
         int h, m; Split(sec, out h, out m);
-        return h > 0 ? h + "g " + m + "p" : m + "p";
+        return h > 0 ? h + U(true) + " " + m + U(false) : m + U(false);
     }
     public static string Compact(double sec)
     {
         if (sec < 60) return (int)Math.Round(Math.Max(0, sec), MidpointRounding.AwayFromZero) + "s";
         int h, m; Split(sec, out h, out m);
-        return h > 0 ? h + "g" + m.ToString("00") : m + "p";
+        return h > 0 ? h + U(true) + m.ToString("00") : m + U(false);
     }
-    public static readonly string[] Dow = { "CN", "T2", "T3", "T4", "T5", "T6", "T7" };
-    public static readonly string[] DowLong = { "Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
+    public static string U(bool hour) { return I18n.Vi ? (hour ? "g" : "p") : (hour ? "h" : "m"); }
+    public static string[] Dow { get { return I18n.Dow; } }
+    public static string[] DowLong { get { return I18n.DowLong; } }
 }
 
 // Vertical panel fixed right above the clock (taskbar corner), like the Windows calendar / notification flyouts
@@ -86,7 +131,8 @@ class MainForm : Form
         v.HeightWanted = hh => { if (Math.Abs(hh - wantH) > 4) { wantH = hh; PlaceAboveClock(); } };
         Controls.Add(v);
         KeyPreview = true;
-        KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); else v.OnKey(e); };
+        KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) { if (!v.CloseMenu()) Close(); } else v.OnKey(e); };
+        v.ThemeChanged = () => { BackColor = Theme.Bg; DarkFrame(); };
         Shown += (s, e) => { v.Reload(); Native.ForceForeground(Handle); TopMost = false; TopMost = true; shownAt = DateTime.Now; };
         // click outside -> close (like the Windows calendar / volume flyouts); the tracker keeps running
         // only close on a real mouse click outside (not when another program steals focus)
@@ -120,6 +166,13 @@ class MainForm : Form
         base.OnHandleCreated(e);
         int round = 2;   // Windows 11: rounded corners
         try { Native.DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { }
+        DarkFrame();
+    }
+
+    void DarkFrame()
+    {
+        int dark = Theme.Dark ? 1 : 0;   // DWMWA_USE_IMMERSIVE_DARK_MODE: dark window border
+        try { Native.DwmSetWindowAttribute(Handle, 20, ref dark, 4); } catch { }
     }
 
     // block moving / maximizing with Win+arrow keys
@@ -147,7 +200,8 @@ class ReportView : Control
     int tab;                      // 0 = day, 1 = week
     DateTime date = DateTime.Today;
     DayData day; WeekData week; bool loading, reloadAgain; string status; bool trackerOn;
-    List<Insight> dayAi, weekAi; int learned; bool aiOpen;
+    List<Insight> dayAi, weekAi; int learned; bool aiOpen, langOpen;
+    public Action ThemeChanged;
     string expanded; bool allApps, allWeekApps, narrow;
     float scrollY, contentH;
     PointF mouse; Hit hover; bool dragging; float dragStartY, dragStartScroll;
@@ -159,11 +213,15 @@ class ReportView : Control
     float lastWanted;
 
     static Font F(string fam, float px, FontStyle st) { return new Font(fam, px, st, GraphicsUnit.Pixel); }
-    readonly Font fTitle = F(Theme.DisplayFamily, 17, FontStyle.Bold), fBig = F(Theme.DisplayFamily, 28, FontStyle.Bold),
-        fHuge = F(Theme.DisplayFamily, 19, FontStyle.Bold), fH2 = F(Theme.TextFamily, 14, FontStyle.Bold),
-        fBody = F(Theme.TextFamily, 13.5f, FontStyle.Regular), fBodyB = F(Theme.TextFamily, 13.5f, FontStyle.Bold),
-        fSmall = F(Theme.TextFamily, 12, FontStyle.Regular), fSmallB = F(Theme.TextFamily, 12, FontStyle.Bold),
-        fTile = F(Theme.DisplayFamily, 20, FontStyle.Bold), fTileS = F(Theme.DisplayFamily, 15, FontStyle.Bold), fTiny = F(Theme.TextFamily, 11, FontStyle.Regular);
+    Font fTitle, fBig, fHuge, fH2, fBody, fBodyB, fSmall, fSmallB, fTile, fTileS, fTiny;
+    void MakeFonts()
+    {
+        foreach (var old in new[] { fTitle, fBig, fHuge, fH2, fBody, fBodyB, fSmall, fSmallB, fTile, fTileS, fTiny }) if (old != null) old.Dispose();
+        string d = Theme.DisplayFamily, t = Theme.TextFamily;
+        fTitle = F(d, 17, FontStyle.Bold); fBig = F(d, 28, FontStyle.Bold); fHuge = F(d, 19, FontStyle.Bold); fH2 = F(t, 14, FontStyle.Bold);
+        fBody = F(t, 13.5f, FontStyle.Regular); fBodyB = F(t, 13.5f, FontStyle.Bold); fSmall = F(t, 12, FontStyle.Regular); fSmallB = F(t, 12, FontStyle.Bold);
+        fTile = F(d, 20, FontStyle.Bold); fTileS = F(d, 15, FontStyle.Bold); fTiny = F(t, 11, FontStyle.Regular);
+    }
     static readonly StringFormat Typo = MakeFormat();
     static StringFormat MakeFormat()
     {
@@ -176,6 +234,7 @@ class ReportView : Control
     public ReportView(float scale)
     {
         sc = scale;
+        MakeFonts();
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         BackColor = Theme.Bg;
@@ -229,6 +288,8 @@ class ReportView : Control
         if (d > DateTime.Today) d = DateTime.Today;
         date = d.Date; expanded = null; scrollY = 0; Reload(); Invalidate();
     }
+
+    public bool CloseMenu() { if (!langOpen) return false; langOpen = false; Invalidate(); return true; }
 
     public void OnKey(KeyEventArgs e)
     {
@@ -304,6 +365,7 @@ class ReportView : Control
         base.OnMouseUp(e);
         if (dragging) { dragging = false; return; }
         var h = HitAt(new PointF(e.X / sc, e.Y / sc));
+        if (langOpen && (h == null || h.Key == null || !h.Key.StartsWith("lang"))) { langOpen = false; Invalidate(); return; }
         if (h != null && h.Click != null && e.Button == MouseButtons.Left) { h.Click(); Invalidate(); }
     }
 
@@ -373,7 +435,7 @@ class ReportView : Control
         g.SetClip(new RectangleF(0, HeadH, Wd, Height / sc - HeadH));
         g.TranslateTransform(0, HeadH - scrollY);
         float y = 4;
-        if (day == null) T(g, loading ? "Đang tải…" : "Chưa có dữ liệu", fBody, Theme.Muted, x0, y + 20);
+        if (day == null) T(g, loading ? I18n.L("Đang tải…", "Loading…") : I18n.L("Chưa có dữ liệu", "No data yet"), fBody, Theme.Muted, x0, y + 20);
         else y = tab == 0 ? DrawDay(g, x0, cw, y) : DrawWeek(g, x0, cw, y);
         contentH = y + 8;
         if (day != null && HeightWanted != null && Math.Abs(contentH + HeadH - lastWanted) > 4)
@@ -394,6 +456,8 @@ class ReportView : Control
         var th = ThumbRect();
         if (!th.IsEmpty) Fill(g, th, 3, Color.FromArgb(dragging || mouse.X > Wd - 16 ? 150 : 90, 120, 120, 120));
 
+        if (langOpen) DrawLangMenu(g, Wd);
+
         // hover tooltip
         if (hover != null && !string.IsNullOrEmpty(hover.Tip) && !dragging) DrawTip(g, hover.Tip, Wd);
     }
@@ -410,7 +474,7 @@ class ReportView : Control
             float tx = x0 + 30 + W(g, "Screen Time", fTitle) + 10;
             var sr = new RectangleF(tx - 4, 15, 18, 18);
             Fill(g, new RectangleF(tx + 1, 20, 8, 8), 4, Theme.Red);
-            AddHit(sr, "Screen Time đang tắt\nBấm để bật lại", () => { Program.EnsureTracker(); var t = new Timer { Interval = 1500 }; t.Tick += (s2, e2) => { t.Dispose(); Reload(); }; t.Start(); }, null, true);
+            AddHit(sr, I18n.L("Screen Time đang tắt\nBấm để bật lại", "Screen Time is off\nClick to turn it back on"), () => { Program.EnsureTracker(); var t = new Timer { Interval = 1500 }; t.Tick += (s2, e2) => { t.Dispose(); Reload(); }; t.Start(); }, null, true);
         }
 
         // close button (the only one)
@@ -424,6 +488,26 @@ class ReportView : Control
         }
         AddHit(rc, null, () => { var f = FindForm(); if (f != null) f.Close(); }, "close", true);
 
+        // light / dark switch: moon in light mode, sun in dark mode
+        var rt = new RectangleF(rc.X - 34, 6, 30, 30);
+        if (Hovered("theme")) Fill(g, rt, 8, Theme.Hover);
+        DrawThemeIcon(g, rt.X + rt.Width / 2, rt.Y + rt.Height / 2, Theme.Dark);
+        AddHit(rt, Theme.Dark ? I18n.L("Chuyển sang giao diện sáng", "Switch to light mode") : I18n.L("Chuyển sang giao diện tối", "Switch to dark mode"),
+            () => { Theme.Save(!Theme.Dark); BackColor = Theme.Bg; if (ThemeChanged != null) ThemeChanged(); }, "theme", true);
+
+        // language
+        string code = I18n.Lang.ToUpper();
+        float lw = W(g, code, fSmallB) + 26;
+        var rlg = new RectangleF(rt.X - 4 - lw, 6, lw, 30);
+        if (Hovered("lang") || langOpen) Fill(g, rlg, 8, Theme.Hover);
+        T(g, code, fSmallB, Theme.Text, rlg.X + 8, rlg.Y + 8);
+        using (var pen = new Pen(Theme.Muted, 1.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+        {
+            float ax = rlg.Right - 11, ay = rlg.Y + 14;
+            g.DrawLines(pen, new[] { new PointF(ax - 3, ay - 1.5f), new PointF(ax, ay + 1.5f), new PointF(ax + 3, ay - 1.5f) });
+        }
+        AddHit(rlg, langOpen ? null : I18n.L("Ngôn ngữ", "Language"), () => { langOpen = !langOpen; }, "lang", true);
+
         // Day | Week
         float segW = 112;
         var segR = new RectangleF(x0, 46, segW, 30);
@@ -432,15 +516,15 @@ class ReportView : Control
         {
             var r = new RectangleF(x0 + 3 + i * (segW - 6) / 2, 49, (segW - 6) / 2, 24);
             if (tab == i) { Fill(g, new RectangleF(r.X, r.Y + 1, r.Width, r.Height), 7, Color.FromArgb(18, 0, 0, 0)); Fill(g, r, 7, Theme.Card); }
-            T(g, i == 0 ? "Ngày" : "Tuần", tab == i ? fSmallB : fSmall, tab == i ? Theme.Text : Theme.Muted, r.X + r.Width / 2, r.Y + 5, 0, 1);
+            T(g, i == 0 ? I18n.L("Ngày", "Day") : I18n.L("Tuần", "Week"), tab == i ? fSmallB : fSmall, tab == i ? Theme.Text : Theme.Muted, r.X + r.Width / 2, r.Y + 5, 0, 1);
             int idx = i;
             AddHit(r, null, () => { tab = idx; scrollY = 0; }, null, true);
         }
 
         // ‹ date ›
         string lbl;
-        if (tab == 0) lbl = date == DateTime.Today ? "Hôm nay" : date == DateTime.Today.AddDays(-1) ? "Hôm qua" : Fmt.Dow[(int)date.DayOfWeek] + ", " + date.ToString("dd/MM");
-        else lbl = date.AddDays(-6).ToString("dd/MM") + " – " + date.ToString("dd/MM");
+        if (tab == 0) lbl = date == DateTime.Today ? I18n.L("Hôm nay", "Today") : date == DateTime.Today.AddDays(-1) ? I18n.L("Hôm qua", "Yesterday") : Fmt.Dow[(int)date.DayOfWeek] + ", " + I18n.DM(date);
+        else lbl = I18n.DM(date.AddDays(-6)) + " – " + I18n.DM(date);
         var rNext = new RectangleF(x0 + cw - 30, 46, 30, 30);
         var rPrev = new RectangleF(x0 + segW + 8, 46, 30, 30);
         bool canNext = date < DateTime.Today;
@@ -460,7 +544,7 @@ class ReportView : Control
         bool notToday = date != DateTime.Today;
         if (notToday && hover != null && hover.Key == "today") Fill(g, rl, 8, Theme.AccentSoft);
         T(g, lbl, fSmallB, notToday ? Theme.Accent : Theme.Text, rl.X + rl.Width / 2, 53, 0, 1);
-        if (notToday) AddHit(rl, "Bấm để về hôm nay", () => Go(DateTime.Today), "today", true);
+        if (notToday) AddHit(rl, I18n.L("Bấm để về hôm nay", "Click to go back to today"), () => Go(DateTime.Today), "today", true);
     }
 
     void DrawTip(Graphics g, string tip, float Wd)
@@ -471,18 +555,72 @@ class ReportView : Control
         if (x + w > Wd - 8) x = mouse.X - w - 10;
         if (y + h > Height / sc - 8) y = mouse.Y - h - 10;
         Fill(g, new RectangleF(x + 1, y + 3, w, h), 8, Color.FromArgb(25, 0, 0, 0));
-        Fill(g, new RectangleF(x, y, w, h), 8, Theme.Card); Stroke(g, new RectangleF(x, y, w, h), 8, Theme.Hex("#d9d9d9"));
+        Fill(g, new RectangleF(x, y, w, h), 8, Theme.Card); Stroke(g, new RectangleF(x, y, w, h), 8, Theme.TipLine);
         for (int i = 0; i < lines.Length; i++) T(g, lines[i], i == 0 ? fSmallB : fSmall, i == 0 ? Theme.Text : Theme.Muted, x + 11, y + 8 + i * 18);
+    }
+
+    void DrawLangMenu(Graphics g, float Wd)
+    {
+        var opts = new List<string[]> { new[] { "auto", I18n.L("Tự động", "Automatic") } };
+        opts.AddRange(I18n.Langs);
+        string cur = I18n.Setting;
+        float w = 168, rh = 30, h = opts.Count * rh + 10, x = Wd - 12 - w, y = 40;
+        Fill(g, new RectangleF(x + 1, y + 3, w, h), 10, Color.FromArgb(Theme.Dark ? 90 : 30, 0, 0, 0));
+        Fill(g, new RectangleF(x, y, w, h), 10, Theme.Card); Stroke(g, new RectangleF(x, y, w, h), 10, Theme.TipLine);
+        for (int i = 0; i < opts.Count; i++)
+        {
+            var r = new RectangleF(x + 5, y + 5 + i * rh, w - 10, rh);
+            string key = "langItem" + i, v = opts[i][0];
+            bool sel = v == cur;
+            if (Hovered(key)) Fill(g, r, 6, Theme.Hover);
+            if (sel) Fill(g, new RectangleF(r.X + 2, r.Y + 8, 3, rh - 16), 1.5f, Theme.Accent);
+            T(g, opts[i][1], sel ? fBodyB : fBody, Theme.Text, r.X + 14, r.Y + 6);
+            if (v != "auto") T(g, v.ToUpper(), fTiny, Theme.Dim, r.Right - 10, r.Y + 8, 0, 2);
+            AddHit(r, null, () => { langOpen = false; I18n.Setting = v; MakeFonts(); Reload(); }, key, true);
+        }
+    }
+
+    void DrawThemeIcon(Graphics g, float cx, float cy, bool dark)
+    {
+        if (dark)
+        {
+            // sun
+            using (var b = new SolidBrush(Theme.Text)) g.FillEllipse(b, cx - 4, cy - 4, 8, 8);
+            using (var pen = new Pen(Theme.Text, 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                for (int i = 0; i < 8; i++)
+                {
+                    double a = i * Math.PI / 4;
+                    g.DrawLine(pen, cx + (float)Math.Cos(a) * 6.5f, cy + (float)Math.Sin(a) * 6.5f, cx + (float)Math.Cos(a) * 8.5f, cy + (float)Math.Sin(a) * 8.5f);
+                }
+        }
+        else
+        {
+            // crescent moon
+            using (var p = new GraphicsPath())
+            {
+                p.AddEllipse(cx - 7, cy - 7, 14, 14);
+                using (var region = new Region(p))
+                {
+                    using (var cut = new GraphicsPath()) { cut.AddEllipse(cx - 2, cy - 10, 13, 13); region.Exclude(cut); }
+                    using (var b = new SolidBrush(Theme.Text)) g.FillRegion(b, region);
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ AI insights + Tic mascot
     List<string> Wrap(Graphics g, string text, Font f, float maxW)
     {
         var lines = new List<string>(); string cur = "";
-        foreach (var word in text.Split(' '))
+        // Chinese / Japanese have no spaces: any character can start a new line
+        bool chars = I18n.Lang == "zh" || I18n.Lang == "ja";
+        string sep = chars ? "" : " ";
+        var words = chars ? text.Select(ch => ch.ToString()).ToArray() : text.Split(' ');
+        foreach (var word in words)
         {
-            string t = cur.Length == 0 ? word : cur + " " + word;
-            if (cur.Length > 0 && W(g, t, f) > maxW) { lines.Add(cur); cur = word; }
+            string t = cur.Length == 0 ? word : cur + sep + word;
+            bool closing = chars && "）)」』。、，！？!?：".IndexOf(word) >= 0;   // never start a line with closing punctuation
+            if (cur.Length > 0 && !closing && W(g, t, f) > maxW) { lines.Add(cur); cur = word; }
             else cur = t;
         }
         if (cur.Length > 0) lines.Add(cur);
@@ -504,14 +642,16 @@ class ReportView : Control
         if (Hovered("ai") && more) Fill(g, new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), 9, Theme.Hover);
 
         DrawMascot(g, x0 + 36, y + 40, 22, list[0].Mood);
-        AddHit(new RectangleF(x0 + 8, y + 10, 56, 60), "Tíc — trợ lý phân tích của Screen Time\nTự học thói quen dùng máy từ " + learned + " ngày gần đây\nChạy ngay trên máy, không cần mạng, không gửi dữ liệu đi đâu", null);
+        AddHit(new RectangleF(x0 + 8, y + 10, 56, 60), I18n.F("Tíc — trợ lý phân tích của Screen Time\nTự học thói quen dùng máy từ {0} ngày gần đây\nChạy ngay trên máy, không cần mạng, không gửi dữ liệu đi đâu",
+                      "Tic — Screen Time's analysis assistant\nLearns usage habits from the last {0} days\nRuns on this PC: no internet, no data sent anywhere", learned), null);
 
-        T(g, "Tíc nhận xét", fSmallB, Theme.Text, tx, y + 11);
-        float cx = tx + W(g, "Tíc nhận xét", fSmallB) + 6;
+        string head = I18n.L("Tíc nhận xét", "Tic's insights");
+        T(g, head, fSmallB, Theme.Text, tx, y + 11);
+        float cx = tx + W(g, head, fSmallB) + 6;
         var chip = new RectangleF(cx, y + 11, 22, 15);
         Fill(g, chip, 4, Theme.AccentSoft);
         T(g, "AI", fTiny, Theme.Accent, chip.X + 11, chip.Y + 1, 0, 1);
-        if (learned > 0) T(g, "học " + learned + " ngày", fTiny, Theme.Dim, x0 + cw - 14, y + 12, 0, 2);
+        if (learned > 0) T(g, (learned == 1 ? I18n.F("học {0} ngày", "learned {0} day", learned) : I18n.F("học {0} ngày", "learned {0} days", learned)), fTiny, Theme.Dim, x0 + cw - 14, y + 12, 0, 2);
 
         float ly = y + 32;
         for (int i = 0; i < shown; i++)
@@ -520,7 +660,7 @@ class ReportView : Control
             foreach (var line in blocks[i]) { T(g, line, fSmall, i == 0 ? Theme.Text : Theme.Muted, tx + 12, ly); ly += lh; }
             ly += 6;
         }
-        if (more) T(g, aiOpen ? "Thu gọn" : "Xem thêm " + (Math.Min(5, list.Count) - lim) + " nhận xét", fTiny, Theme.Accent, tx + 12, ly - 3);
+        if (more) T(g, aiOpen ? I18n.L("Thu gọn", "Show less") : I18n.F("Xem thêm {0} nhận xét", "Show {0} more", Math.Min(5, list.Count) - lim), fTiny, Theme.Accent, tx + 12, ly - 3);
         if (more) AddHit(new RectangleF(x0 + 64, y, cw - 64, h), null, () => aiOpen = !aiOpen, "ai");
         return y + h + 10;
     }
@@ -606,11 +746,11 @@ class ReportView : Control
         foreach (var gp in d.Gaps)
         {
             var r = new RectangleF(x0, y, cw, 52);
-            Fill(g, r, 10, Theme.RedSoft); Stroke(g, r, 10, Theme.Hex("#f3c0bd"));
+            Fill(g, r, 10, Theme.RedSoft); Stroke(g, r, 10, Theme.RedLine);
             Fill(g, new RectangleF(x0 + 16, y + 15, 22, 22), 11, Theme.Red);
-            T(g, "!", fBodyB, Color.White, x0 + 27, y + 17, 0, 1);
-            T(g, "Screen Time bị tắt " + Fmt.HM(gp.S) + " – " + Fmt.HM(gp.E), fBodyB, Theme.Red, x0 + 50, y + 9);
-            T(g, "Máy vẫn bật nhưng không ghi được, có người đã tắt app.", fSmall, Theme.Muted, x0 + 50, y + 28, cw - 66);
+            T(g, "!", fBodyB, Theme.Dark ? Theme.RedSoft : Color.White, x0 + 27, y + 17, 0, 1);
+            T(g, I18n.F("Screen Time bị tắt {0} – {1}", "Screen Time was off {0} – {1}", Fmt.HM(gp.S), Fmt.HM(gp.E)), fBodyB, Theme.Red, x0 + 50, y + 9);
+            T(g, I18n.L("Máy vẫn bật nhưng không ghi được, có người đã tắt app.", "The PC was on but nothing was recorded: someone closed the app."), fSmall, Theme.Muted, x0 + 50, y + 28, cw - 66);
             y += 62;
         }
         y = DrawAI(g, x0, cw, y, dayAi);
@@ -632,14 +772,14 @@ class ReportView : Control
                 a += sweep;
             }
         }
-        string big = d.Active > 0 ? Fmt.Short(d.Active) : d.HasTracker ? "0p" : "–";
+        string big = d.Active > 0 ? Fmt.Short(d.Active) : d.HasTracker ? "0" + Fmt.U(false) : "–";
         T(g, big, fHuge, Theme.Text, cx, cy - (narrow ? 17 : 22), 0, 1);
-        T(g, d.Active > 0 || d.HasTracker ? "đã sử dụng" : "chưa có dữ liệu", narrow ? fTiny : fSmall, Theme.Muted, cx, cy + (narrow ? 6 : 12), 0, 1);
+        T(g, d.Active > 0 || d.HasTracker ? I18n.L("đã sử dụng", "used") : I18n.L("chưa có dữ liệu", "no data yet"), narrow ? fTiny : fSmall, Theme.Muted, cx, cy + (narrow ? 6 : 12), 0, 1);
         if (d.Active > 0)
         {
-            string tip = "Thời gian sử dụng: " + Fmt.Dur(d.Active);
+            string tip = I18n.L("Thời gian sử dụng: ", "Usage time: ") + Fmt.Dur(d.Active);
             foreach (var kv in d.ByCat.OrderByDescending(k => k.Value)) tip += "\n" + Theme.CatName(kv.Key) + ": " + Fmt.Dur(kv.Value);
-            if (d.Idle > 60) tip += "\n(+ " + Fmt.Dur(d.Idle) + " để máy mở mà không thao tác)";
+            if (d.Idle > 60) tip += "\n(+ " + Fmt.Dur(d.Idle) + I18n.L(" để máy mở mà không thao tác)", " left on without input)");
             AddHit(new RectangleF(cx - R - 10, cy - R - 10, R * 2 + 20, R * 2 + 20), tip, null);
         }
         // info tiles
@@ -648,10 +788,10 @@ class ReportView : Control
         float tstep = narrow ? 54 : 76, tileH = narrow ? 48 : 66;
         bool live = d.IsToday && d.LastUse > 0 && d.Now - d.LastUse < 90;
         var tiles = new[] {
-            new[] { "Mở máy lúc", d.FirstOn > 0 ? Fmt.HM(d.FirstOn) : "–" },
-            new[] { "Dùng gần nhất", live ? "Đang dùng" : d.LastUse > 0 ? Fmt.HM(d.LastUse) : "–" },
-            new[] { "Máy đã bật", d.OnTime > 0 ? Fmt.Short(d.OnTime) : "–" },
-            new[] { "Số lần mở máy", d.Periods.Count.ToString() } };
+            new[] { I18n.L("Mở máy lúc", "Turned on at"), d.FirstOn > 0 ? Fmt.HM(d.FirstOn) : "–" },
+            new[] { I18n.L("Dùng gần nhất", "Last used"), live ? I18n.L("Đang dùng", "In use") : d.LastUse > 0 ? Fmt.HM(d.LastUse) : "–" },
+            new[] { I18n.L("Máy đã bật", "PC on for"), d.OnTime > 0 ? Fmt.Short(d.OnTime) : "–" },
+            new[] { I18n.L("Số lần mở máy", "Times turned on"), d.Periods.Count.ToString() } };
         for (int i = 0; i < 4; i++)
         {
             var r = new RectangleF(rx + (i % 2) * (tw + 8), ty0 + (i / 2) * tstep, tw, tileH);
@@ -672,15 +812,15 @@ class ReportView : Control
         y += cardH + 10;
 
         // ---- apps
-        y = DrawApps(g, x0, cw, y, d.Apps, d, ref allApps, "Ứng dụng");
+        y = DrawApps(g, x0, cw, y, d.Apps, d, ref allApps, I18n.L("Ứng dụng", "Apps"));
 
         // ---- times the PC was turned on
         int n = d.Periods.Count;
         float pr = narrow ? 50 : 66, ph = 44 + Math.Max(1, n) * pr;
         Card(g, new RectangleF(x0, y, cw, ph));
-        T(g, "Các lần mở máy", fH2, Theme.Text, x0 + 16, y + 14);
-        if (d.OnTime > 0) T(g, (narrow ? "tổng " : "Máy bật tổng ") + Fmt.Short(d.OnTime), fSmall, Theme.Muted, x0 + cw - 16, y + 16, 0, 2);
-        if (n == 0) T(g, "Máy không được bật ngày này", fBody, Theme.Dim, x0 + 20, y + 50);
+        T(g, I18n.L("Các lần mở máy", "Times turned on"), fH2, Theme.Text, x0 + 16, y + 14);
+        if (d.OnTime > 0) T(g, (narrow ? I18n.L("tổng ", "total ") : I18n.L("Máy bật tổng ", "PC on in total ")) + Fmt.Short(d.OnTime), fSmall, Theme.Muted, x0 + cw - 16, y + 16, 0, 2);
+        if (n == 0) T(g, I18n.L("Máy không được bật ngày này", "The PC was not turned on this day"), fBody, Theme.Dim, x0 + 20, y + 50);
         float py = y + 42;
         var rev = Enumerable.Reverse(d.Periods).ToList();
         var paths = d.Apps.ToDictionary(a => a.Key, a => a);
@@ -691,14 +831,14 @@ class ReportView : Control
             if (i < rev.Count - 1) using (var pen = new Pen(Theme.Line, 2)) g.DrawLine(pen, dx, py + 20, dx, py + pr + 6);
             Fill(g, new RectangleF(dx - 6, py + 6, 12, 12), 6, on ? Theme.Green : Theme.Card);
             if (!on) using (var pen = new Pen(Theme.Dim, 2)) g.DrawEllipse(pen, dx - 5, py + 7, 10, 10);
-            string head = (p.S < d.DS ? "Hôm trước" : Fmt.HM(p.A)) + " → " + (on ? "đang bật" : Fmt.HM(p.B));
+            string head = (p.S < d.DS ? I18n.L("Hôm trước", "Day before") : Fmt.HM(p.A)) + " → " + (on ? I18n.L("đang bật", "now") : Fmt.HM(p.B));
             T(g, head, fBodyB, on ? Theme.Green : Theme.Text, x0 + 52, py + 2);
             T(g, Fmt.Short(p.B - p.A), fBodyB, Theme.Text, x0 + cw - 20, py + 2, 0, 2);
-            string how = (p.How == "wake" ? (narrow ? "Mở từ ngủ" : "Mở từ chế độ ngủ") : "Bật máy") +
-                (p.End == "shutdown" ? " · tắt" : p.End == "sleep" ? " · ngủ" : p.End == "crash" ? " · tắt đột ngột" : "");
+            string how = (p.How == "wake" ? (narrow ? I18n.L("Mở từ ngủ", "Woke up") : I18n.L("Mở từ chế độ ngủ", "Woke from sleep")) : I18n.L("Bật máy", "Turned on")) +
+                (p.End == "shutdown" ? I18n.L(" · tắt", " · shut down") : p.End == "sleep" ? I18n.L(" · ngủ", " · slept") : p.End == "crash" ? I18n.L(" · tắt đột ngột", " · cut off") : "");
             T(g, how, fSmall, Theme.Muted, x0 + 52, py + 23);
             float ax = x0 + 52 + W(g, how, fSmall) + 14;
-            if (p.Top.Count == 0) T(g, d.HasTracker ? "· không ai thao tác" : "· chưa có bộ ghi lúc này", fSmall, Theme.Dim, ax - 6, py + 23);
+            if (p.Top.Count == 0) T(g, d.HasTracker ? I18n.L("· không ai thao tác", "· no input") : I18n.L("· chưa có bộ ghi lúc này", "· not recorded yet"), fSmall, Theme.Dim, ax - 6, py + 23);
             foreach (var kv in p.Top.Take(4))
             {
                 AppStat a; paths.TryGetValue(kv.Key, out a);
@@ -731,8 +871,8 @@ class ReportView : Control
         float h = 44 + Math.Max(36, rowsH) + (more ? 36 : 6);
         Card(g, new RectangleF(x0, y, cw, h));
         T(g, title, fH2, Theme.Text, x0 + 16, y + 14);
-        if (apps.Count > 0) T(g, apps.Count + " ứng dụng" + (d != null && !narrow ? " · bấm vào để xem chi tiết" : ""), fSmall, Theme.Muted, x0 + cw - 16, y + 16, 0, 2);
-        if (apps.Count == 0) T(g, "Chưa có dữ liệu", fBody, Theme.Dim, x0 + 20, y + 62);
+        if (apps.Count > 0) T(g, I18n.F("{0} ứng dụng", "{0} apps", apps.Count) + (d != null && !narrow ? I18n.L(" · bấm vào để xem chi tiết", " · click for details") : ""), fSmall, Theme.Muted, x0 + cw - 16, y + 16, 0, 2);
+        if (apps.Count == 0) T(g, I18n.L("Chưa có dữ liệu", "No data yet"), fBody, Theme.Dim, x0 + 20, y + 62);
         double max = apps.Count > 0 ? apps[0].T : 1, total = apps.Sum(a => a.T);
         float ry = y + (narrow ? 40 : 46);
         for (int i = 0; i < shown; i++)
@@ -747,7 +887,7 @@ class ReportView : Control
             T(g, a.App, narrow ? fSmallB : fBodyB, Theme.Text, nx, ry + (narrow ? 5 : 9), cw - 130);
             var c = Theme.Cat(a.Cat);
             Fill(g, new RectangleF(nx, ry + (narrow ? 25 : 33), 7, 7), 3.5f, c);
-            T(g, Theme.CatName(a.Cat) + (a.Count > 0 ? " · " + a.Count + " lần" : ""), narrow ? fTiny : fSmall, Theme.Muted, nx + 11, ry + (narrow ? 21 : 29));
+            T(g, Theme.CatName(a.Cat) + (a.Count > 0 ? " · " + I18n.F("{0} lần", "{0}×", a.Count) : ""), narrow ? fTiny : fSmall, Theme.Muted, nx + 11, ry + (narrow ? 21 : 29));
             float bl = nx, br = x0 + cw - (narrow ? 70 : 130), by = ry + (narrow ? 37 : 49);
             Fill(g, new RectangleF(bl, by, br - bl, 3), 1.5f, Theme.Track);
             Fill(g, new RectangleF(bl, by, Math.Max(3, (float)(a.T / max) * (br - bl)), 3), 1.5f, c);
@@ -766,7 +906,7 @@ class ReportView : Control
                     var top = s.Titles.OrderByDescending(k => k.Value).Select(k => k.Key).FirstOrDefault() ?? "";
                     if (!narrow) T(g, top, fSmall, Theme.Dim, x0 + 226, ry + 4, cw - 250);
                     else T(g, top, fSmall, Theme.Dim, x0 + 214, ry + 4, cw - 230);
-                    var tip = Fmt.HM(s.S) + " – " + Fmt.HM(s.E) + " · dùng " + Fmt.Dur(s.Active) + (s.Idle > 30 ? " (+" + Fmt.Short(s.Idle) + " để yên)" : "");
+                    var tip = Fmt.HM(s.S) + " – " + Fmt.HM(s.E) + I18n.L(" · dùng ", " · used ") + Fmt.Dur(s.Active) + (s.Idle > 30 ? " (+" + Fmt.Short(s.Idle) + I18n.L(" để yên)", " idle)") : "");
                     foreach (var t in s.Titles.OrderByDescending(k => k.Value).Take(10)) tip += "\n" + (t.Key.Length > 80 ? t.Key.Substring(0, 80) + "…" : t.Key) + " — " + Fmt.Short(t.Value);
                     AddHit(new RectangleF(x0 + 60, ry, cw - 80, 24), tip, null);
                     ry += 26;
@@ -776,12 +916,12 @@ class ReportView : Control
         }
         if (more)
         {
-            string s = showAll ? "Thu gọn" : "Xem thêm " + (apps.Count - lim) + " ứng dụng";
+            string s = showAll ? I18n.L("Thu gọn", "Show less") : I18n.F("Xem thêm {0} ứng dụng", "Show {0} more apps", apps.Count - lim);
             var r = new RectangleF(x0 + cw / 2 - 100, ry + 4, 200, 28);
             if (Hovered("more:" + title)) Fill(g, r, 8, Theme.AccentSoft);
             T(g, s, fBodyB, Theme.Accent, x0 + cw / 2, ry + 9, 0, 1);
             bool cur = showAll;
-            if (title == "Ứng dụng") AddHit(r, null, () => allApps = !cur, "more:" + title);
+            if (d != null) AddHit(r, null, () => allApps = !cur, "more:" + title);
             else AddHit(r, null, () => allWeekApps = !cur, "more:" + title);
         }
         return y + h + 10;
@@ -796,9 +936,9 @@ class ReportView : Control
         float cardH2 = narrow ? 240 : 330;
         var card = new RectangleF(x0, y, cw, cardH2); Card(g, card);
         bool hasUse = w.Avg > 0;
-        T(g, hasUse ? "Trung bình mỗi ngày" : "Máy bật trung bình / ngày", fSmall, Theme.Muted, x0 + 20, y + 18);
+        T(g, hasUse ? I18n.L("Trung bình mỗi ngày", "Daily average") : I18n.L("Máy bật trung bình / ngày", "PC on per day (avg)"), fSmall, Theme.Muted, x0 + 20, y + 18);
         T(g, Fmt.Dur(hasUse ? w.Avg : w.OnAvg), fBig, Theme.Text, x0 + 18, y + 36);
-        T(g, "Tổng 7 ngày", fSmall, Theme.Muted, x0 + cw - 20, y + 18, 0, 2);
+        T(g, I18n.L("Tổng 7 ngày", "7-day total"), fSmall, Theme.Muted, x0 + cw - 20, y + 18, 0, 2);
         T(g, Fmt.Dur(hasUse ? w.Total : w.Days.Sum(dd => dd.OnTime)), fH2, Theme.Text, x0 + cw - 20, y + 38, 0, 2);
         float cl = x0 + 16, cr = x0 + cw - (narrow ? 50 : 56), ct = y + (narrow ? 88 : 104), cb = y + (narrow ? 190 : 268), bw = (cr - cl) / 7;
         double max = Math.Max(3600, w.Days.Max(dd => Math.Max(dd.Active, dd.Active > 0 ? 0 : dd.OnTime)));
@@ -831,16 +971,16 @@ class ReportView : Control
                 if (val > 0)
                 {
                     var r = new RectangleF(bx, Y(val), bwid, cb - Y(val));
-                    Fill(g, r, 5, Theme.Hex("#e3edf8"));
+                    Fill(g, r, 5, Theme.OnBarFill);
                     using (var pen = new Pen(Theme.OnBar) { DashPattern = new[] { 3f, 2f } }) using (var p = RR(r, 5)) g.DrawPath(pen, p);
                 }
             }
             if (val > 0) T(g, narrow ? Fmt.Compact(val) : Fmt.Short(val), narrow ? fTiny : fSmallB, dd.Active > 0 ? Theme.Text : Theme.Muted, bx + bwid / 2, Y(val) - 20, 0, 1);
             T(g, Fmt.Dow[(int)dd.Date.DayOfWeek], sel ? fBodyB : fBody, sel ? Theme.Accent : Theme.Text, bx + bwid / 2, cb + 10, 0, 1);
-            T(g, dd.Date.ToString("dd/MM"), fTiny, Theme.Dim, bx + bwid / 2, cb + 30, 0, 1);
-            string tip = Fmt.DowLong[(int)dd.Date.DayOfWeek] + ", " + dd.Date.ToString("dd/MM") +
-                "\nSử dụng: " + (dd.Active > 0 ? Fmt.Dur(dd.Active) : dd.HasTracker ? "0 phút" : "chưa có bộ ghi") +
-                "\nMáy bật: " + Fmt.Dur(dd.OnTime) + "\nBấm để xem chi tiết ngày này";
+            T(g, I18n.DM(dd.Date), fTiny, Theme.Dim, bx + bwid / 2, cb + 30, 0, 1);
+            string tip = Fmt.DowLong[(int)dd.Date.DayOfWeek] + ", " + I18n.DM(dd.Date) +
+                I18n.L("\nSử dụng: ", "\nUsed: ") + (dd.Active > 0 ? Fmt.Dur(dd.Active) : dd.HasTracker ? Fmt.Dur(0) : I18n.L("chưa có bộ ghi", "not recorded")) +
+                I18n.L("\nMáy bật: ", "\nPC on: ") + Fmt.Dur(dd.OnTime) + I18n.L("\nBấm để xem chi tiết ngày này", "\nClick to open this day");
             var day2 = dd.Date;
             AddHit(new RectangleF(cl + i * bw, ct - 26, bw, cb - ct + 74), tip, () => { tab = 0; Go(day2); }, "wd" + i);
         }
@@ -850,18 +990,18 @@ class ReportView : Control
             using (var pen = new Pen(Theme.Accent, 1.4f) { DashPattern = new[] { 5f, 4f } }) g.DrawLine(pen, cl, Y(avg), cr + 4, Y(avg));
             var lr = new RectangleF(cr + 6, Y(avg) - 10, 30, 20);
             Fill(g, lr, 6, Theme.Accent);
-            T(g, "TB", fSmallB, Color.White, lr.X + 15, lr.Y + 3, 0, 1);
+            T(g, I18n.L("TB", "Avg"), fSmallB, Theme.OnAccent, lr.X + 15, lr.Y + 3, 0, 1);
         }
         float ly = y + cardH2 - 26;
         if (!hasUse && w.OnAvg > 0)
         {
             var r = new RectangleF(x0 + 20, ly + 3, 12, 10);
-            Fill(g, r, 3, Theme.Hex("#e3edf8")); using (var pen = new Pen(Theme.OnBar) { DashPattern = new[] { 3f, 2f } }) g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
-            T(g, narrow ? "Nét đứt = máy bật (chưa có bộ ghi)" : "Cột nét đứt = thời gian máy bật (ngày chưa có bộ ghi)", fSmall, Theme.Muted, x0 + 38, ly);
+            Fill(g, r, 3, Theme.OnBarFill); using (var pen = new Pen(Theme.OnBar) { DashPattern = new[] { 3f, 2f } }) g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
+            T(g, narrow ? I18n.L("Nét đứt = máy bật (chưa có bộ ghi)", "Dashed = PC on (not recorded)") : I18n.L("Cột nét đứt = thời gian máy bật (ngày chưa có bộ ghi)", "Dashed bars = time the PC was on (days not recorded)"), fSmall, Theme.Muted, x0 + 38, ly);
         }
         y += cardH2 + 10;
 
-        y = DrawApps(g, x0, cw, y, w.Apps, null, ref allWeekApps, narrow ? "Ứng dụng trong tuần" : "Ứng dụng dùng nhiều trong tuần");
+        y = DrawApps(g, x0, cw, y, w.Apps, null, ref allWeekApps, narrow ? I18n.L("Ứng dụng trong tuần", "Apps this week") : I18n.L("Ứng dụng dùng nhiều trong tuần", "Most used apps this week"));
 
         return y;
     }

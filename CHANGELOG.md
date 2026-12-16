@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.3.1 — 2026-12-16
+
+- Fixed: League of Legends (and Riot Client) was counted as "Other" instead of "Games", because its exe name contains spaces. Older days are corrected automatically.
+
+## 3.3 — 2026-12-16
+
+- **7 languages**: Tiếng Việt, English, 中文, 日本語, 한국어, Español, Français. Picked automatically, changeable from the panel or the tray menu.
+- **Dark mode**: light / dark switch next to the close button, remembered between openings.
+- Each CJK language uses its own Windows font; Chinese / Japanese text wraps per character.
+- Silent install (`--install`) no longer opens the panel.
+- Added 6 tests, including one that fails if any text is missing a translation (48 in total).
+
 ## 3.2 — 2026-12-16
 
 - Added **Tíc**, an on-device AI assistant with a mascot whose face changes with each insight.

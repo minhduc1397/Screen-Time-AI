@@ -131,6 +131,8 @@ static class Store
             if (File.Exists(f)) foreach (var l in ReadLines(f)) { var s = Seg.Parse(l); if (s != null) list.Add(s); }
             if (File.Exists(Paths.Current))
                 foreach (var l in ReadLines(Paths.Current)) { var s = Seg.Parse(l); if (s != null) list.Add(s); }
+            // categorize again with the current app list, so older days get fixes too
+            foreach (var s in list) if (s.Exe != "" && s.State != "locked") s.Cat = Apps.Category(s.Exe, s.Title);
         }
         catch { }
         return list;
@@ -266,7 +268,7 @@ static class Store
         {
             if (!File.Exists(Paths.Current)) return null;
             if ((DateTime.Now - File.GetLastWriteTime(Paths.Current)).TotalSeconds > 60) return null;
-            foreach (var l in ReadLines(Paths.Current)) { var s = Seg.Parse(l); if (s != null) return s.State == "idle" ? "không ai thao tác" : s.State == "locked" ? "màn hình khóa" : s.App; }
+            foreach (var l in ReadLines(Paths.Current)) { var s = Seg.Parse(l); if (s != null) return s.State == "idle" ? I18n.L("không ai thao tác", "idle") : s.State == "locked" ? I18n.L("màn hình khóa", "locked") : s.App; }
         }
         catch { }
         return null;
