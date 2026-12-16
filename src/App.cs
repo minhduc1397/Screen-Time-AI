@@ -1,9 +1,9 @@
-﻿// Screen Time - theo doi thoi gian dung may tren may nay.
-// Mot file exe duy nhat:
-//   ScreenTime-Setup.exe (chay o ngoai thu muc cai dat) -> cua so cai dat
-//   ScreenTime.exe --background                         -> bo ghi chay ngam + icon khay he thong
-//   ScreenTime.exe                                      -> cua so xem bao cao
-//   ScreenTime.exe --uninstall                          -> go cai dat
+﻿// Screen Time - tracks how this PC is used.
+// A single exe:
+//   ScreenTime-Setup.exe (run outside the install dir)  -> installer window
+//   ScreenTime.exe --background                         -> background tracker + tray icon
+//   ScreenTime.exe                                      -> report panel
+//   ScreenTime.exe --uninstall                          -> uninstall
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -122,11 +122,11 @@ static class Program
 
         if (arg == "--uninstall") { Native.SetProcessDPIAware(); Setup.Uninstall(); return; }
         if (arg == "--background") { TrayApp.Run(); return; }
-        if (arg == "--install") { Native.SetProcessDPIAware(); Setup.Install(true, true); return; }   // cai khong can bam nut
+        if (arg == "--install") { Native.SetProcessDPIAware(); Setup.Install(true, true); return; }   // silent install
         Native.SetProcessDPIAware();
         if (!installed) { Application.Run(new SetupForm()); return; }
 
-        // Mo cua so bao cao (chi 1 cua so)
+        // Open the report panel (single instance)
         bool created;
         using (var m = new Mutex(true, Paths.UiMutex, out created))
         {
@@ -138,7 +138,7 @@ static class Program
                         Native.ForceForeground(p.MainWindowHandle);
                         return;
                     }
-                // bang cu dang dong do (vua bam ra ngoai): doi no dong han roi mo bang moi
+                // the old panel is closing (user clicked outside): wait for it, then open a new one
                 try { if (!m.WaitOne(2000)) return; }
                 catch (AbandonedMutexException) { }
             }
@@ -165,7 +165,7 @@ static class Program
     }
 }
 
-// ------------------------------------------------------------------ cai dat / go cai dat
+// ------------------------------------------------------------------ install / uninstall
 static class Setup
 {
     static void Shortcut(string lnk, string target, string args)
@@ -222,7 +222,7 @@ static class Setup
             k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
             k.SetValue("EstimatedSize", (int)(new FileInfo(Paths.ExePath).Length / 1024), RegistryValueKind.DWord);
         }
-        Native.SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);   // Explorer ve lai icon
+        Native.SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);   // make Explorer redraw icons
         Process.Start(new ProcessStartInfo(Paths.ExePath, "--background") { UseShellExecute = false, WorkingDirectory = Paths.InstallDir });
         Native.AllowSetForegroundWindow(-1);
         Process.Start(new ProcessStartInfo(Paths.ExePath) { UseShellExecute = false, WorkingDirectory = Paths.InstallDir });
@@ -238,7 +238,7 @@ static class Setup
         try { if (File.Exists(Paths.DesktopLink)) File.Delete(Paths.DesktopLink); } catch { }
         try { if (File.Exists(Paths.StartLink)) File.Delete(Paths.StartLink); } catch { }
         Native.SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
-        // xoa thu muc sau khi chuong trinh nay thoat (exe dang chay khong tu xoa duoc)
+        // delete the folder after this process exits (a running exe cannot delete itself)
         Process.Start(new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"" + Paths.InstallDir + "\"")
         { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
         MessageBox.Show("Đã gỡ Screen Time.", "Screen Time", MessageBoxButtons.OK, MessageBoxIcon.Information);

@@ -1,9 +1,9 @@
-// Phan tich "AI" chay ngay tren may: tu hoc thoi quen dung may tu cac ngay truoc (toi da 28 ngay)
-// roi so sanh voi ngay dang xem. Khong can mang, khong gui du lieu di dau.
-//   - xac suat dung may theo tung gio (co lam muot Laplace, ngay cung loai thu 2-6 / cuoi tuan tinh nang hon)
-//   - muc dung trung binh + do lech chuan den cung thoi diem trong ngay
-//   - muc dung trung binh cua tung app, app lan dau xuat hien
-//   - doan dung lien tuc dai nhat, dung khuya
+// On-device "AI" analysis: learns usage habits from previous days (up to 28)
+// and compares them with the day being viewed. No internet, no data leaves the PC.
+//   - probability of use per hour (Laplace smoothing, days of the same kind - weekday/weekend - weigh more)
+//   - mean usage + standard deviation up to the same time of day
+//   - mean usage per app, apps seen for the first time
+//   - longest continuous session, late-night use
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,14 +16,14 @@ class Insight
     public Insight(int pri, Mood mood, string text) { Pri = pri; Mood = mood; Text = text; }
 }
 
-// ban tom tat gon cua 1 ngay, du de hoc thoi quen
+// compact summary of one day, enough to learn habits from
 class DayLite
 {
     public DateTime Date; public double DS; public bool Has; public double Active;
     public double[] Hours = new double[24];
     public Dictionary<string, double> Apps = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> Names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    public List<Iv> Blocks = new List<Iv>();   // cac doan dung lien tuc (nghi duoi 5 phut van tinh la lien tuc)
+    public List<Iv> Blocks = new List<Iv>();   // continuous usage blocks (breaks under 5 minutes still count as continuous)
 
     public static DayLite From(DayData d)
     {
@@ -39,7 +39,7 @@ class DayLite
         return l;
     }
 
-    // so giay dung tu 0:00 den thoi diem t (tinh bang giay tu dau ngay)
+    // seconds used from 00:00 up to time t (seconds since start of day)
     public double UpTo(double t)
     {
         double sum = 0;
@@ -56,11 +56,11 @@ class DayLite
 static class Insights
 {
     public const int LearnDays = 28, MinDays = 3;
-    const double HourUsed = 300;   // 1 gio duoc coi la "co dung" neu dung >= 5 phut
+    const double HourUsed = 300;   // an hour counts as "used" if used for >= 5 minutes
 
     static readonly Dictionary<DateTime, DayLite> cache = new Dictionary<DateTime, DayLite>();
 
-    // lay lich su cac ngay truoc 'date' (ngay da qua khong doi nen duoc nho lai)
+    // history of the days before 'date' (past days never change, so they are cached)
     public static List<DayLite> History(DateTime date, int days, List<Iv> runs, Dictionary<string, string> paths)
     {
         var none = new List<Pw>();
@@ -81,7 +81,7 @@ static class Insights
     static bool Weekend(DateTime d) { return d.DayOfWeek == DayOfWeek.Saturday || d.DayOfWeek == DayOfWeek.Sunday; }
     static double Weight(DayLite h, DateTime target) { return Weekend(h.Date) == Weekend(target) ? 2 : 1; }
 
-    // xac suat (da lam muot) gio h co nguoi dung, hoc tu lich su
+    // smoothed probability that hour h is used, learned from history
     public static double HourProb(List<DayLite> hist, int h, DateTime target)
     {
         double used = 0, all = 0;
@@ -92,7 +92,7 @@ static class Insights
     static string HM(double dayStart, double sec) { return Clock.Local(dayStart + sec).ToString("HH:mm"); }
     static string HMt(double t) { return Clock.Local(t).ToString("HH:mm"); }
 
-    // nowSec: so giay tu dau ngay toi luc nay (ngay da qua: 86400)
+    // nowSec: seconds since start of day until now (past days: 86400)
     public static List<Insight> Day(DayLite today, List<DayLite> history, double nowSec)
     {
         var res = new List<Insight>();
@@ -108,7 +108,7 @@ static class Insights
             res.Add(new Insight(1, Mood.Sleepy, nowSec < 86400 ? "Hôm nay máy gần như chưa được dùng." : "Ngày này máy gần như không được dùng."));
         }
 
-        // 1. dung vao gio la (it khi dung)
+        // 1. use at unusual hours (rarely used)
         if (n >= 5)
         {
             var odd = new List<int>();
@@ -119,7 +119,7 @@ static class Insights
             }
             if (odd.Count > 0)
             {
-                // khoang thoi gian that su dung trong cac gio la
+                // actual time range used within those unusual hours
                 double s = double.MaxValue, e = 0;
                 foreach (var b in today.Blocks)
                     foreach (int h in odd)
@@ -134,7 +134,7 @@ static class Insights
             }
         }
 
-        // 2. so voi muc thuong ngay (den cung thoi diem)
+        // 2. compared with a normal day (up to the same time of day)
         if (n >= MinDays)
         {
             double t = Math.Min(nowSec, 86400);
@@ -152,7 +152,7 @@ static class Insights
                 res.Add(new Insight(2, Mood.Happy, "Mức dùng máy " + (t < 86400 ? "hôm nay" : "ngày này") + " giống thói quen thường ngày (" + ref0 + Fmt.Short(mean) + ")."));
         }
 
-        // 3. app tang dot bien / app moi
+        // 3. app spikes / new apps
         if (n >= MinDays)
         {
             foreach (var kv in today.Apps.OrderByDescending(k => k.Value))
@@ -174,7 +174,7 @@ static class Insights
                 res.Add(new Insight(7, Mood.Thinking, "Lần đầu mình thấy máy dùng " + Name(today, fresh.Key) + " (" + Fmt.Short(fresh.Value) + ")."));
         }
 
-        // 4. dung khuya
+        // 4. late-night use
         double late = 0, lateEnd = 0, early = 0, earlyStart = 0;
         foreach (var b in today.Blocks)
         {
@@ -186,13 +186,13 @@ static class Insights
         if (early > 0) res.Add(new Insight(8, Mood.Sleepy, "Máy được dùng lúc rạng sáng (từ " + HMt(earlyStart) + "). Thức khuya quá thì mai dễ mệt đó."));
         else if (late > 0) res.Add(new Insight(4, Mood.Sleepy, "Máy còn được dùng tới " + HMt(lateEnd) + ". Ngủ sớm một chút cho khỏe nhé."));
 
-        // 5. dung lien tuc qua lau -> loi khuyen nghi mat
+        // 5. long continuous use -> suggest an eye break
         var longest = today.Blocks.OrderByDescending(b => b.E - b.S).FirstOrDefault();
         if (longest != null && longest.E - longest.S >= 5400)
             res.Add(new Insight(4, Mood.Calm, "Có lúc dùng liền " + Fmt.Short(longest.E - longest.S) + " (" + HMt(longest.S) + "–" + HMt(longest.E) +
                 "). Cứ mỗi giờ nên nghỉ mắt vài phút."));
 
-        // 6. app chiem nhieu nhat
+        // 6. dominant app
         if (today.Active >= 1800 && today.Apps.Count > 0)
         {
             var top = today.Apps.OrderByDescending(k => k.Value).First();
@@ -201,7 +201,7 @@ static class Insights
                 res.Add(new Insight(1, Mood.Calm, Name(today, top.Key) + " chiếm " + Math.Round(share * 100) + "% thời gian dùng máy."));
         }
 
-        // dang hoc
+        // still learning
         if (n < MinDays || (n < 5 && res.All(r => r.Pri < 5)))
             res.Add(new Insight(n < MinDays ? 10 : 0, Mood.Thinking, "Mình đang học thói quen dùng máy (" + n + "/" + 7 +
                 " ngày). Thêm " + Math.Max(1, 7 - n) + " ngày nữa mình sẽ nhận xét chuẩn hơn."));
@@ -228,7 +228,7 @@ static class Insights
                 res.Add(new Insight(2, Mood.Happy, "Mức dùng máy ổn định, gần giống tuần trước (" + Fmt.Short(b) + "/ngày)."));
         }
 
-        // khung 2 gio dung nhieu nhat
+        // busiest 2-hour window
         var hrs = new double[24];
         foreach (var d in used) for (int h = 0; h < 24; h++) hrs[h] += d.Hours[h];
         int best = 0; double bv = 0;

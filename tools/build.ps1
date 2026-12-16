@@ -1,6 +1,6 @@
-# Dong goi Screen Time thanh 1 file: dist\ScreenTime-Setup.exe
-#   .\tools\build.ps1            -> ve icon + bien dich
-#   .\tools\build.ps1 -NoIcon    -> chi bien dich (dung icon co san trong assets\)
+# Builds Screen Time into a single file: dist\ScreenTime-Setup.exe
+#   .\tools\build.ps1            -> draw the icon + compile
+#   .\tools\build.ps1 -NoIcon    -> compile only (reuse the icon in assets\)
 param([switch]$NoIcon)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -15,5 +15,5 @@ $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $src = Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object FullName
 & $csc /nologo /target:winexe /optimize+ /utf8output "/win32icon:$ico" "/resource:$ico,app.ico" "/out:$out" `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:Microsoft.CSharp.dll $src
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw 'Bien dich that bai' }
-"Da tao: $out ($([math]::Round((Get-Item $out).Length/1KB)) KB)"
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw 'Build failed' }
+"Built: $out ($([math]::Round((Get-Item $out).Length/1KB)) KB)"

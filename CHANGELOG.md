@@ -1,30 +1,30 @@
-# Nhật ký thay đổi
+# Changelog
 
-## 3.2 — 16/12/2026
+## 3.2 — 2026-12-16
 
-- Thêm **Tíc**, trợ lý phân tích AI chạy ngay trên máy, có linh vật đổi nét mặt theo nhận xét.
-- Tự học thói quen từ 28 ngày gần nhất: phát hiện dùng máy vào giờ lạ, dùng nhiều / ít hơn mọi khi, app tăng đột biến, app mới.
-- Lời khuyên nhẹ khi dùng khuya hoặc ngồi liền quá lâu; tab Tuần so với tuần trước.
-- Thêm 12 bài kiểm tra cho phần phân tích (tổng 42).
+- Added **Tíc**, an on-device AI assistant with a mascot whose face changes with each insight.
+- Learns usage habits from the last 28 days: detects use at unusual hours, higher/lower usage than usual, app spikes and new apps.
+- Gentle tips for late-night use and long sessions without a break; the Week tab compares with the previous week.
+- Added 12 tests for the analysis (42 in total).
 
-## 3.1 — 15/12/2026
+## 3.1 — 2026-12-15
 
-### Sửa lỗi
-- Máy đang ngủ mà mất điện: đoạn thời gian trước khi ngủ bị cộng 2 lần khi mở máy lại.
-- Bấm "Hủy" khi Windows hỏi tắt máy làm bộ ghi ngừng hẳn (icon khay biến mất).
-- Báo nhầm "Screen Time bị tắt" khi máy mất điện / giữ nút nguồn / đăng xuất.
-- Lỗi ghi file giữa chừng có thể làm ghi trùng vài đoạn.
-- Bấm ‹ › đổi ngày nhanh lúc đang tải thì bảng vẫn hiện số liệu ngày cũ.
-- Bấm icon khay / lối tắt đúng lúc bảng đang đóng thì bảng không mở lên.
-- Làm tròn thời gian (2 phút 30 giây hiện "2p" thay vì "3p").
+### Fixes
+- PC sleeping, then losing power: the time before sleep was counted twice after restarting.
+- Clicking "Cancel" when Windows asks to shut down stopped the tracker for good (tray icon disappeared).
+- False "Screen Time was turned off" warnings after a power loss, a forced power-off or signing out.
+- A write error in the middle of saving could record some segments twice.
+- Switching days quickly with ‹ › while loading could show the previous day's numbers.
+- Opening the panel just as it was closing did nothing.
+- Time rounding (2 min 30 s showed as "2m" instead of "3m").
 
-### Khác
-- Thêm 30 bài kiểm tra tự động (`tools/test.ps1`).
-- Sắp xếp lại thư mục: `src/`, `tests/`, `tools/`, `assets/`, `dist/`.
+### Other
+- Added 30 automated tests (`tools/test.ps1`).
+- Reorganized folders: `src/`, `tests/`, `tools/`, `assets/`, `dist/`.
 
-## 3.0 — 15/12/2026
+## 3.0 — 2026-12-15
 
-- Viết lại toàn bộ bằng C#, một file cài duy nhất, không cần Python.
-- Bảng nhỏ nằm cố định trên đồng hồ taskbar, giao diện sáng kiểu Windows 11, icon trắng.
-- Tab Ngày / Tuần, icon app thật, các lần mở máy.
-- Bộ ghi chạy ngầm ~2 MB RAM, ẩn khỏi Alt+Tab / taskbar.
+- Rewritten in C#: a single installer, no Python needed.
+- Small panel fixed above the taskbar clock, light Windows 11 look, white icon.
+- Day / Week tabs, real app icons, every time the PC was turned on.
+- Background tracker uses ~2 MB of RAM and is hidden from Alt+Tab and the taskbar.

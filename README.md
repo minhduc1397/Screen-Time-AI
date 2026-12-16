@@ -1,101 +1,105 @@
 <p align="center"><img src="assets/icon.png" width="96" alt="Screen Time"></p>
 
-<h1 align="center">Screen Time cho Windows</h1>
+<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
 
-<p align="center">Xem máy tính được mở lúc nào, dùng bao lâu, dùng app gì — giống Screen Time trên iPhone.<br>
-Một file cài duy nhất, chạy ngầm rất nhẹ, dữ liệu chỉ nằm trên máy.</p>
+<h1 align="center">Screen Time for Windows</h1>
+
+<p align="center">See when your PC was turned on, how long it was used and which apps were used, like Screen Time on iPhone.<br>
+One small installer, a very light background tracker, and all data stays on your PC.</p>
 
 ---
 
-## Tải và cài đặt
+> **Note:** the app's interface is currently in **Vietnamese** only.
 
-1. Tải [**`dist/ScreenTime-Setup.exe`**](dist/ScreenTime-Setup.exe) (~900 KB).
-2. Chạy file → bấm **Cài đặt**.
+## Download and install
 
-- Không cần quyền admin, không cần cài thêm gì (dùng .NET Framework 4 có sẵn trong Windows 10/11).
-- Cài vào `%LOCALAPPDATA%\Programs\ScreenTime`, tạo lối tắt trên Desktop và Start Menu, tự chạy ngầm khi mở máy.
-- Gỡ: **Cài đặt → Ứng dụng → Screen Time → Gỡ cài đặt**.
-- Cập nhật: chạy file Setup mới, bấm **Cập nhật** (giữ nguyên dữ liệu).
+1. Download [**`dist/ScreenTime-Setup.exe`**](dist/ScreenTime-Setup.exe) (~900 KB).
+2. Run it and click the install button.
 
-## Cách dùng
+- No admin rights and nothing else to install. It uses .NET Framework 4, which is built into Windows 10/11.
+- Installs to `%LOCALAPPDATA%\Programs\ScreenTime`, adds Desktop and Start Menu shortcuts, and starts in the background when you sign in.
+- Uninstall: **Settings → Apps → Screen Time → Uninstall**.
+- Update: run the new Setup file and click update. Your data is kept.
 
-Bấm icon Screen Time ở khay hệ thống (cạnh đồng hồ) hoặc lối tắt trên Desktop → một bảng nhỏ hiện ngay trên đồng hồ.
+## Usage
 
-| Tab | Nội dung |
+Click the Screen Time icon in the system tray (next to the clock) or the Desktop shortcut. A small panel opens right above the clock.
+
+| Tab | Contents |
 |---|---|
-| **Ngày** | Tổng thời gian dùng (vòng tròn theo loại: học/làm việc, web, giải trí, game…), giờ mở máy, lần dùng gần nhất, máy đã bật bao lâu, số lần mở máy · danh sách app kèm icon (bấm vào app để xem từng phiên và tên cửa sổ) · các lần mở máy |
-| **Tuần** | Trung bình mỗi ngày, biểu đồ 7 ngày có đường trung bình (bấm cột để xem ngày đó), app dùng nhiều trong tuần |
+| **Day** | Total usage (ring chart by category: study/work, web, entertainment, games…), first turned on, last used, how long the PC was on, number of times it was turned on · app list with real icons (click an app to see each session and window title) · every time the PC was turned on |
+| **Week** | Daily average, 7-day chart with an average line (click a bar to open that day), most used apps of the week |
 
-- Đổi ngày: nút **‹ ›** hoặc phím **← →**; bấm vào chữ ngày để về hôm nay.
-- Đóng: nút **✕**, phím **Esc** hoặc bấm ra ngoài. Bảng không hiện trong Alt+Tab / taskbar; bộ ghi vẫn chạy ngầm.
-- Chuột phải icon khay → **Tắt hẳn Screen Time** để ngừng ghi.
+- Change day: **‹ ›** buttons or **← →** keys. Click the date label to go back to today.
+- Close: **✕** button, **Esc**, or click outside. The panel doesn't show in Alt+Tab or the taskbar, and the tracker keeps running.
+- Right-click the tray icon → quit Screen Time to stop tracking.
 
-### Tíc — trợ lý phân tích AI
+### Tíc, the AI assistant
 
-Đầu mỗi tab có **Tíc**, một chiếc đồng hồ báo thức nhỏ, đưa ra 1–2 nhận xét (bấm vào để xem thêm). Tíc **tự học thói quen dùng máy** từ tối đa 28 ngày gần nhất rồi so với ngày đang xem:
+At the top of each tab, **Tíc**, a little alarm-clock mascot, gives 1–2 short insights (click for more). Tíc **learns your usage habits** from up to the last 28 days and compares them with the day you're viewing:
 
-- Máy bị dùng vào **khung giờ lạ**, tức giờ mà bình thường ít khi có ai dùng (học xác suất dùng máy theo từng giờ, ngày thường và cuối tuần tính riêng).
-- Hôm nay dùng **nhiều hơn / ít hơn** mọi khi, so ở **cùng thời điểm trong ngày**.
-- App bỗng dùng **gấp nhiều lần** bình thường, hoặc app **lần đầu** xuất hiện.
-- Lời khuyên nhẹ: dùng khuya, ngồi liền quá lâu nên nghỉ mắt.
-- Tab Tuần: so với tuần trước, khung giờ hay dùng nhất, ngày dùng nhiều nhất.
+- The PC was used at an **unusual time**, an hour when it normally isn't used. Tíc learns the chance of use for each hour of the day, with weekdays and weekends weighted separately.
+- Today's usage is **higher or lower** than usual, compared at the **same time of day**.
+- An app is used **several times more** than usual, or an app shows up **for the first time**.
+- Gentle tips: late-night use, or sitting too long without a break.
+- Week tab: comparison with last week, busiest hours, busiest day.
 
-Nét mặt Tíc đổi theo nhận xét (vui, bình thường, ngạc nhiên, buồn ngủ, đang suy nghĩ). Mọi phép tính chạy **ngay trên máy**: không cần mạng, không gửi dữ liệu đi đâu. Tíc cần khoảng 7 ngày dữ liệu để nhận xét chuẩn; trước đó Tíc báo là đang học.
+Tíc's face changes with the insight: happy, calm, surprised, sleepy or thinking. Everything runs **on your PC**: no internet, and no data is sent anywhere. Tíc needs about 7 days of data for good insights and says it is still learning until then.
 
-### Chống dùng lén
+### Catching sneaky use
 
-- Nếu Screen Time bị tắt (Task Manager) trong lúc máy vẫn bật, tab Ngày hiện cảnh báo đỏ kèm khoảng thời gian.
-- Không báo nhầm khi máy được tắt, cho ngủ, đăng xuất, mất điện hay khởi động lại.
-- Lịch sử bật / tắt / ngủ của máy lấy từ nhật ký Windows, nên có cả những ngày trước khi cài.
+- If Screen Time is killed (e.g. in Task Manager) while the PC is still on, the Day tab shows a red warning with the time range.
+- No false alarms when the PC is shut down, put to sleep, signed out, loses power or restarts.
+- On/off/sleep history comes from the Windows event log, so it covers days before the app was installed.
 
-### Giới hạn
+### Limitations
 
-- Chỉ ghi tài khoản Windows đã cài app. Người dùng tài khoản khác trên cùng máy sẽ không được ghi.
-- Người có quyền admin vẫn có thể gỡ app hoặc xóa thư mục dữ liệu.
+- Only the Windows account where the app is installed is tracked. Other accounts on the same PC are not.
+- Someone with admin rights can still uninstall the app or delete its data folder.
 
-## Nhẹ
+## Lightweight
 
 | | RAM | CPU |
 |---|---|---|
-| Bộ ghi chạy ngầm | ~2 MB | ~0,01% (ưu tiên thấp, chế độ tiết kiệm điện EcoQoS) |
-| Bảng xem (chỉ khi mở) | ~45 MB | 0 khi không thao tác |
+| Background tracker | ~2 MB | ~0.01% (low priority, EcoQoS power saving) |
+| Panel (only while open) | ~45 MB | 0 when idle |
 
-## Cấu trúc mã nguồn
+## Source layout
 
 ```
 src/
-  App.cs        Khởi động, cài đặt / gỡ cài đặt, đường dẫn
-  Tracker.cs    Bộ ghi chạy ngầm (2 giây/lần) + icon khay hệ thống
-  Data.cs       Đọc dữ liệu đã ghi + nhật ký bật/tắt máy của Windows
-  Insights.cs   Phân tích AI: tự học thói quen, tìm điều khác thường, lời khuyên
-  View.cs       Giao diện bảng (WinForms + GDI+ vẽ tay, kiểu Windows 11 sáng) + linh vật Tíc
+  App.cs        Startup, install / uninstall, paths
+  Tracker.cs    Background tracker (every 2 seconds) + tray icon
+  Data.cs       Reads recorded data + Windows power on/off events
+  Insights.cs   AI analysis: learns habits, finds unusual usage, gives tips
+  View.cs       Panel UI (WinForms + hand-drawn GDI+, light Windows 11 style) + Tíc mascot
 tests/
-  Tests.cs      Kiểm tra tự động phần ghi / đọc dữ liệu và phân tích (42 bài)
+  Tests.cs      Automated tests for recording, reading and analysis (42 checks)
 tools/
-  build.ps1     Đóng gói thành dist/ScreenTime-Setup.exe
-  test.ps1      Chạy kiểm tra tự động
-  make_icon.py  Vẽ icon (assets/icon.ico, icon.png) bằng Python thuần
+  build.ps1     Builds dist/ScreenTime-Setup.exe
+  test.ps1      Runs the automated tests
+  make_icon.py  Draws the icon (assets/icon.ico, icon.png) in pure Python
 assets/         Icon
-dist/           File cài đặt đã build
+dist/           Built installer
 ```
 
-### Dữ liệu
+### Data
 
-Lưu ở `%LOCALAPPDATA%\Programs\ScreenTime\data\`:
+Stored in `%LOCALAPPDATA%\Programs\ScreenTime\data\`:
 
-| File | Nội dung |
+| File | Contents |
 |---|---|
-| `yyyy-MM-dd.tsv` | Mỗi dòng 1 đoạn: bắt đầu, kết thúc (giây Unix), trạng thái (`active` / `idle` / `locked`), loại, exe, tên app, tiêu đề cửa sổ |
-| `current.tsv` | Đoạn đang ghi (cập nhật mỗi 15 giây, dùng để phục hồi khi mất điện) |
-| `runs.tsv` | Các lần bộ ghi chạy (để phát hiện bị tắt) |
-| `apps.tsv` | Đường dẫn exe của từng app (để lấy icon) |
+| `yyyy-MM-dd.tsv` | One segment per line: start, end (Unix seconds), state (`active` / `idle` / `locked`), category, exe, app name, window title |
+| `current.tsv` | Segment being recorded (updated every 15 seconds, used for recovery after a power loss) |
+| `runs.tsv` | Tracker run times (used to detect it being killed) |
+| `apps.tsv` | Exe path of each app (for icons) |
 
-## Tự build
+## Building
 
 ```powershell
-.\tools\test.ps1          # chạy kiểm tra
-.\tools\build.ps1         # vẽ icon + build -> dist\ScreenTime-Setup.exe
-.\tools\build.ps1 -NoIcon # chỉ build, dùng icon có sẵn
+.\tools\test.ps1          # run the tests
+.\tools\build.ps1         # draw the icon + build -> dist\ScreenTime-Setup.exe
+.\tools\build.ps1 -NoIcon # build only, reuse the existing icon
 ```
 
-Cần `csc.exe` của .NET Framework 4 (có sẵn trong Windows) và Python 3 (chỉ để vẽ lại icon).
+Requires `csc.exe` from .NET Framework 4 (built into Windows) and Python 3 (only to redraw the icon).

@@ -1,4 +1,4 @@
-// Doc du lieu cho cua so bao cao: file ghi cua bo ghi + lich su bat/tat may cua Windows
+// Reads data for the report panel: tracker files + Windows power on/off history
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Eventing.Reader;
@@ -58,7 +58,7 @@ static class Store
         return d;
     }
 
-    // doc ca khi bo ghi dang ghi vao file
+    // readable even while the tracker is writing to the file
     static IEnumerable<string> ReadLines(string path)
     {
         using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -173,7 +173,7 @@ static class Store
                 Add(d.Hours[h], u.Cat, b - x); x = b;
             }
         }
-        // phien
+        // sessions
         foreach (var u in d.Segs)
         {
             if (u.State == "locked") continue;
@@ -192,7 +192,7 @@ static class Store
         }
         d.Apps = apps.Values.OrderByDescending(a => a.T).ToList();
 
-        // cac lan bat may
+        // times the PC was turned on
         Period cur = null; double lastT = -1;
         foreach (var p in power)
         {
@@ -221,14 +221,14 @@ static class Store
         }
         if (d.Periods.Count > 0 && (d.FirstOn < 0 || d.Periods[0].A < d.FirstOn)) d.FirstOn = d.Periods[0].A;
 
-        // bo ghi bi tat khi may van bat
+        // tracker killed while the PC was still on
         d.HasTracker = runs.Any(r => r.E > d.DS && r.S < d.DE);
         for (int i = 1; i < runs.Count; i++)
         {
             double gs = runs[i - 1].E, ge = runs[i].S;
             if (ge - gs < 180 || ge < d.DS || gs > d.DE) continue;
-            // khoang trong hop le: may tat / ngu / dang xuat ngay luc bo ghi ngung,
-            // hoac may khoi dong lai trong khoang trong (mat dien, giu nut nguon, treo may)
+            // a gap is fine if the PC shut down / slept / signed out right when the tracker stopped,
+            // or if the PC rebooted during the gap (power loss, forced power-off, freeze)
             bool off = power.Any(p => (p.Kind == "shutdown" || p.Kind == "sleep" || p.Kind == "logoff") && p.T >= gs - 300 && p.T <= gs + 900)
                     || power.Any(p => (p.Kind == "boot" || p.Kind == "crash") && p.T > gs - 60 && p.T < ge + 60);
             if (!off) d.Gaps.Add(new Iv { S = gs, E = ge });

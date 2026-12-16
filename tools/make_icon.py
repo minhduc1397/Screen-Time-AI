@@ -1,4 +1,4 @@
-"""Ve icon Screen Time (vong mau + kim dong ho) -> icon.ico va icon.png. Khong can thu vien ngoai."""
+"""Draws the Screen Time icon (colour ring + clock hands) -> icon.ico and icon.png. No external libraries."""
 import math
 import os
 import struct
@@ -24,11 +24,11 @@ def seg_dist(px, py, ax, ay, bx, by):
     return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 
 
-# Icon trang: khoi "squircle" trang, vong 4 cung mau tach roi (dau bo tron) + kim dong ho xam dam
-ARCS = [(17, 117, (18, 163, 127)),    # xanh la - hoc / lam viec
-        (151, 216, (47, 134, 235)),   # xanh duong - web
-        (250, 290, (245, 165, 36)),   # cam - giai tri
-        (324, 343, (229, 72, 77))]    # do - game
+# White icon: white squircle, ring of 4 separate coloured arcs (round caps) + dark grey clock hands
+ARCS = [(17, 117, (18, 163, 127)),    # green - study / work
+        (151, 216, (47, 134, 235)),   # blue - web
+        (250, 290, (245, 165, 36)),   # orange - entertainment
+        (324, 343, (229, 72, 77))]    # red - games
 RING_R, RING_T = 0.27, 0.058
 INK = (31, 41, 55)
 
@@ -39,10 +39,10 @@ def squircle(u, v, n=5.0):
 
 def in_arc(cx, cy, a0, a1):
     d = math.hypot(cx, cy)
-    ang = math.degrees(math.atan2(cx, -cy)) % 360   # 0 o dinh, theo chieu kim dong ho
+    ang = math.degrees(math.atan2(cx, -cy)) % 360   # 0 at the top, clockwise
     if a0 <= ang <= a1 and abs(d - RING_R) <= RING_T:
         return True
-    for a in (a0, a1):                               # dau cung bo tron
+    for a in (a0, a1):                               # round arc caps
         ex, ey = RING_R * math.sin(math.radians(a)), -RING_R * math.cos(math.radians(a))
         if math.hypot(cx - ex, cy - ey) <= RING_T:
             return True
@@ -50,12 +50,12 @@ def in_arc(cx, cy, a0, a1):
 
 
 def shade(x, y):
-    """Mau (r,g,b,a) tai toa do chuan hoa x,y trong [0,1]."""
+    """Colour (r,g,b,a) at normalized coordinates x,y in [0,1]."""
     u, v = (x - 0.5) / 0.47, (y - 0.5) / 0.47
     s = squircle(u, v)
     if s > 1.0:
         return (0, 0, 0, 0)
-    if s > 0.90:                                     # vien xam rat nhat de noi tren nen trang
+    if s > 0.90:                                     # very faint grey edge so it stands out on white backgrounds
         return (214, 218, 224, 255)
     cx, cy = x - 0.5, y - 0.5
     d = math.hypot(cx, cy)
@@ -64,12 +64,12 @@ def shade(x, y):
     for a0, a1, c in ARCS:
         if in_arc(cx, cy, a0, a1):
             return (*c, 255)
-    g = int(255 - 10 * max(0.0, y - 0.15))           # trang, hoi xam dan xuong duoi
+    g = int(255 - 10 * max(0.0, y - 0.15))           # white, slightly greyer towards the bottom
     return (g, g, min(255, g + 2), 255)
 
 
 def render_rgba(size, ss=4):
-    """Tra ve list cac hang, moi hang la bytes RGBA."""
+    """Returns a list of rows, each row is RGBA bytes."""
     rows = []
     for py in range(size):
         row = bytearray()
@@ -100,7 +100,7 @@ def to_png(size, rows):
 
 
 def to_dib(size, rows):
-    """Anh BMP 32-bit (BGRA, tu duoi len) + mat na AND, dang chuan trong file .ico."""
+    """32-bit BMP image (BGRA, bottom-up) + AND mask, the standard format inside .ico files."""
     hdr = struct.pack("<IiiHHIIiiII", 40, size, size * 2, 1, 32, 0, 0, 0, 0, 0, 0)
     px = bytearray()
     for r in reversed(rows):
@@ -111,7 +111,7 @@ def to_dib(size, rows):
 
 
 def main(out_dir):
-    # Tat ca cac co deu luu dang BMP (DIB) 32-bit: Explorer doc on dinh nhat (PNG trong .ico co may hien trang)
+    # Every size is stored as 32-bit BMP (DIB): most reliable in Explorer (PNG inside .ico can show up blank on some PCs)
     sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
     images = []
     for s in sizes:

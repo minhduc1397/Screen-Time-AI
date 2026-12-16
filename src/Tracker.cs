@@ -1,4 +1,4 @@
-// Bo ghi chay ngam: moi 2 giay xem cua so dang mo, ghi vao data\yyyy-MM-dd.tsv
+// Background tracker: every 2 seconds checks the foreground window, writes to data\yyyy-MM-dd.tsv
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -113,7 +113,7 @@ class Tracker
         runStart = Clock.Now();
     }
 
-    // Phuc hoi du lieu neu lan truoc bi tat dot ngot
+    // Recover data if the last run ended abruptly
     void Recover()
     {
         try
@@ -135,7 +135,7 @@ class Tracker
 
     internal static void Append(Seg s)
     {
-        // tach doan qua nua dem thanh 2 ngay
+        // split segments crossing midnight into 2 days
         double a = s.S;
         while (s.E - a > 0.5)
         {
@@ -181,7 +181,7 @@ class Tracker
         if (!pathCache.TryGetValue(pid, out p)) { p = ProcPath(pid); pathCache[pid] = p; }
         if (p.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
         {
-            // app Store: tim cua so con thuoc tien trinh that
+            // Store apps: find the child window of the real process
             string inner = null;
             Native.EnumChildWindows(hwnd, (c, l) =>
             {
@@ -219,7 +219,7 @@ class Tracker
     public void Tick()
     {
         double now = Clock.Now();
-        if (lastTick > 0 && now - lastTick > 30) Close(lastTick);   // may vua ngu / treo
+        if (lastTick > 0 && now - lastTick > 30) Close(lastTick);   // PC just slept / froze
         lastTick = now;
         if (++ticks % 5 == 0) pathCache.Clear();
 
@@ -256,7 +256,7 @@ class Tracker
                     state = "idle";
                     if (cur != null && cur.State == "active" && cur.Exe == exe)
                     {
-                        double cut = Math.Max(cur.S, now - idle);   // dung that su da dung tu luc bat dau de yen
+                        double cut = Math.Max(cur.S, now - idle);   // actual use stopped when idling began
                         Close(cut); Open(cut, state, cat, exe, app, title);
                     }
                 }
@@ -286,7 +286,7 @@ class Tracker
         catch { }
     }
 
-    // May sap ngu: ghi het lai
+    // PC about to sleep: flush everything
     public void Suspend() { double now = Clock.Now(); Close(now); Flush(now); lastTick = 0; }
 
     public void Shutdown()
@@ -319,7 +319,7 @@ class Tracker
     }
 }
 
-// ------------------------------------------------------------------ icon khay he thong
+// ------------------------------------------------------------------ tray icon
 class TrayApp : ApplicationContext
 {
     readonly NotifyIcon icon;
@@ -344,7 +344,7 @@ class TrayApp : ApplicationContext
         try
         {
             Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
-            var st = new Native.POWER_THROTTLING { Version = 1, ControlMask = 1, StateMask = 1 };   // EcoQoS: chay tiet kiem dien
+            var st = new Native.POWER_THROTTLING { Version = 1, ControlMask = 1, StateMask = 1 };   // EcoQoS: run in power-saving mode
             Native.SetProcessInformation(Native.GetCurrentProcess(), 4, ref st, 12);
         }
         catch { }
@@ -366,8 +366,8 @@ class TrayApp : ApplicationContext
         tracker.Tick(); UpdateTip();
 
         SystemEvents.PowerModeChanged += OnPower;
-        SystemEvents.SessionEnding += (s, e) => tracker.Flush(Clock.Now());   // Windows hoi tat may: ghi lai (co the bi huy)
-        SystemEvents.SessionEnded += (s, e) => Stop();                       // tat may / dang xuat that su
+        SystemEvents.SessionEnding += (s, e) => tracker.Flush(Clock.Now());   // Windows asks to shut down: flush (may be cancelled)
+        SystemEvents.SessionEnded += (s, e) => Stop();                       // actually shutting down / signing out
         Application.ApplicationExit += (s, e) => Stop();
     }
 

@@ -1,4 +1,4 @@
-// Cua so bao cao - giao dien sang kieu Windows 11 (tham khao Screen Time cua iPhone, Digital Wellbeing cua Android)
+// Report panel - light Windows 11 style (inspired by iPhone Screen Time and Android Digital Wellbeing)
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -65,7 +65,7 @@ static class Fmt
     public static readonly string[] DowLong = { "Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
 }
 
-// Bang doc co dinh ngay tren dong ho (goc phai taskbar), giong bang lich / thong bao cua Windows
+// Vertical panel fixed right above the clock (taskbar corner), like the Windows calendar / notification flyouts
 class MainForm : Form
 {
     readonly float sc;
@@ -77,10 +77,10 @@ class MainForm : Form
         Text = "Screen Time";
         Icon = Native.AppIcon(32);
         BackColor = Theme.Bg;
-        FormBorderStyle = FormBorderStyle.None;   // khong khung, khong nut thu nho / phong to, khong keo di duoc
+        FormBorderStyle = FormBorderStyle.None;   // no frame, no minimize / maximize, cannot be dragged
         StartPosition = FormStartPosition.Manual;
-        ShowInTaskbar = false;   // khong co o tren taskbar
-        TopMost = true;          // mo ra la de len tren moi cua so
+        ShowInTaskbar = false;   // no taskbar button
+        TopMost = true;          // on top of every window when opened
         PlaceAboveClock();
         var v = new ReportView(sc) { Dock = DockStyle.Fill };
         v.HeightWanted = hh => { if (Math.Abs(hh - wantH) > 4) { wantH = hh; PlaceAboveClock(); } };
@@ -88,8 +88,8 @@ class MainForm : Form
         KeyPreview = true;
         KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); else v.OnKey(e); };
         Shown += (s, e) => { v.Reload(); Native.ForceForeground(Handle); TopMost = false; TopMost = true; shownAt = DateTime.Now; };
-        // bam ra ngoai -> tu dong (giong bang lich / am luong cua Windows); bo ghi van chay ngam
-        // chi dong khi co nguoi bam chuot ra ngoai (chuong trinh khac gianh focus thi khong dong)
+        // click outside -> close (like the Windows calendar / volume flyouts); the tracker keeps running
+        // only close on a real mouse click outside (not when another program steals focus)
         Deactivate += (s, e) =>
         {
             if (IsDisposed || (DateTime.Now - shownAt).TotalMilliseconds < 400) return;
@@ -104,25 +104,25 @@ class MainForm : Form
         Rectangle wa = scr.WorkingArea, b = scr.Bounds;
         int m = (int)(12 * sc), w = (int)(320 * sc);
         int h = Math.Max((int)(340 * sc), Math.Min(Math.Min(wa.Height - 2 * m, (int)(560 * sc)), (int)(wantH * sc)));
-        int x = wa.Right - w - m, y = wa.Bottom - h - m;          // taskbar o duoi (mac dinh)
-        if (wa.Top > b.Top) y = wa.Top + m;                       // taskbar o tren
-        if (wa.Left > b.Left) x = wa.Left + m;                    // taskbar o trai
+        int x = wa.Right - w - m, y = wa.Bottom - h - m;          // taskbar at the bottom (default)
+        if (wa.Top > b.Top) y = wa.Top + m;                       // taskbar at the top
+        if (wa.Left > b.Left) x = wa.Left + m;                    // taskbar on the left
         Bounds = new Rectangle(x, y, w, h);
     }
 
     protected override CreateParams CreateParams
     {
-        get { var cp = base.CreateParams; cp.ClassStyle |= 0x20000; cp.ExStyle |= 0x80; return cp; }   // bong do + WS_EX_TOOLWINDOW: an khoi Alt+Tab
+        get { var cp = base.CreateParams; cp.ClassStyle |= 0x20000; cp.ExStyle |= 0x80; return cp; }   // drop shadow + WS_EX_TOOLWINDOW: hidden from Alt+Tab
     }
 
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        int round = 2;   // Windows 11: bo goc
+        int round = 2;   // Windows 11: rounded corners
         try { Native.DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { }
     }
 
-    // khong cho keo / phong to bang phim Win+mui ten
+    // block moving / maximizing with Win+arrow keys
     protected override void WndProc(ref Message m)
     {
         const int WM_SYSCOMMAND = 0x112, SC_MOVE = 0xF010, SC_MAXIMIZE = 0xF030, SC_SIZE = 0xF000;
@@ -144,7 +144,7 @@ class ReportView : Control
 {
     readonly float sc;
     const float HeadH = 88;
-    int tab;                      // 0 = ngay, 1 = tuan
+    int tab;                      // 0 = day, 1 = week
     DateTime date = DateTime.Today;
     DayData day; WeekData week; bool loading, reloadAgain; string status; bool trackerOn;
     List<Insight> dayAi, weekAi; int learned; bool aiOpen;
@@ -187,7 +187,7 @@ class ReportView : Control
         refresh.Start();
     }
 
-    // ------------------------------------------------------------------ du lieu
+    // ------------------------------------------------------------------ data
     public void Reload()
     {
         if (loading) { reloadAgain = true; return; }
@@ -200,7 +200,7 @@ class ReportView : Control
             var paths = Store.AppPaths();
             var dd = Store.Day(d, power, runs, paths);
             var ww = Store.Week(d, power, runs, paths);
-            // phan tich: hoc tu toi da 28 ngay truoc ngay dang xem
+            // analysis: learn from up to 28 days before the viewed day
             List<Insight> ai = null, wai = null; int n = 0;
             try
             {
@@ -250,7 +250,7 @@ class ReportView : Control
         return b;
     }
 
-    // ------------------------------------------------------------------ chuot / cuon
+    // ------------------------------------------------------------------ mouse / scrolling
     float ViewH { get { return Height / sc - HeadH; } }
     float MaxScroll { get { return Math.Max(0, contentH - ViewH + 16); } }
     void Scroll(float dy) { scrollY = Math.Max(0, Math.Min(MaxScroll, scrollY + dy)); Invalidate(); }
@@ -307,7 +307,7 @@ class ReportView : Control
         if (h != null && h.Click != null && e.Button == MouseButtons.Left) { h.Click(); Invalidate(); }
     }
 
-    // ------------------------------------------------------------------ ve co ban
+    // ------------------------------------------------------------------ drawing helpers
     static GraphicsPath RR(RectangleF r, float rad)
     {
         var p = new GraphicsPath(); float d = Math.Min(rad * 2, Math.Min(r.Width, r.Height));
@@ -320,7 +320,7 @@ class ReportView : Control
     static void Stroke(Graphics g, RectangleF r, float rad, Color c) { using (var p = RR(r, rad)) using (var pen = new Pen(c)) g.DrawPath(pen, p); }
     static void Card(Graphics g, RectangleF r)
     {
-        Fill(g, new RectangleF(r.X, r.Y + 1, r.Width, r.Height), 10, Color.FromArgb(10, 0, 0, 0));   // bong nhe
+        Fill(g, new RectangleF(r.X, r.Y + 1, r.Width, r.Height), 10, Color.FromArgb(10, 0, 0, 0));   // soft shadow
         Fill(g, r, 10, Theme.Card); Stroke(g, r, 10, Theme.Line);
     }
     void T(Graphics g, string s, Font f, Color c, float x, float y, float maxW = 0, int align = 0)
@@ -356,7 +356,7 @@ class ReportView : Control
     }
     bool Hovered(string key) { return hover != null && hover.Key == key && key != null; }
 
-    // ------------------------------------------------------------------ ve
+    // ------------------------------------------------------------------ painting
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
@@ -368,7 +368,7 @@ class ReportView : Control
         float Wd = Width / sc, cw = Math.Min(Wd - 24, 860), x0 = (Wd - cw) / 2;
         narrow = cw < 600;
 
-        // noi dung cuon
+        // scrolling content
         var state = g.Save();
         g.SetClip(new RectangleF(0, HeadH, Wd, Height / sc - HeadH));
         g.TranslateTransform(0, HeadH - scrollY);
@@ -385,16 +385,16 @@ class ReportView : Control
         if (scrollY > MaxScroll) scrollY = MaxScroll;
         g.Restore(state);
 
-        // dau trang co dinh
+        // fixed header
         DrawHeader(g, x0, cw, Wd);
         if (scrollY > 2) using (var b = new LinearGradientBrush(new RectangleF(0, HeadH, Wd, 8), Color.FromArgb(28, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), 90f))
                 g.FillRectangle(b, 0, HeadH, Wd, 8);
 
-        // thanh cuon
+        // scrollbar
         var th = ThumbRect();
         if (!th.IsEmpty) Fill(g, th, 3, Color.FromArgb(dragging || mouse.X > Wd - 16 ? 150 : 90, 120, 120, 120));
 
-        // chu thich khi re chuot
+        // hover tooltip
         if (hover != null && !string.IsNullOrEmpty(hover.Tip) && !dragging) DrawTip(g, hover.Tip, Wd);
     }
 
@@ -404,7 +404,7 @@ class ReportView : Control
         g.DrawIcon(logo, new Rectangle((int)x0, 13, 22, 22));
         T(g, "Screen Time", fTitle, Theme.Text, x0 + 30, 12);
 
-        // chi hien cham do nho khi app bi tat (khong hien chu "dang ghi")
+        // only show a small red dot when the tracker is off (no "recording" label)
         if (!trackerOn)
         {
             float tx = x0 + 30 + W(g, "Screen Time", fTitle) + 10;
@@ -413,7 +413,7 @@ class ReportView : Control
             AddHit(sr, "Screen Time đang tắt\nBấm để bật lại", () => { Program.EnsureTracker(); var t = new Timer { Interval = 1500 }; t.Tick += (s2, e2) => { t.Dispose(); Reload(); }; t.Start(); }, null, true);
         }
 
-        // nut tat (duy nhat)
+        // close button (the only one)
         var rc = new RectangleF(Wd - 42, 6, 36, 30);
         bool hc = hover != null && hover.Key == "close";
         if (hc) Fill(g, rc, 8, Theme.Red);
@@ -424,7 +424,7 @@ class ReportView : Control
         }
         AddHit(rc, null, () => { var f = FindForm(); if (f != null) f.Close(); }, "close", true);
 
-        // Ngay | Tuan
+        // Day | Week
         float segW = 112;
         var segR = new RectangleF(x0, 46, segW, 30);
         Fill(g, segR, 9, Theme.Seg);
@@ -437,7 +437,7 @@ class ReportView : Control
             AddHit(r, null, () => { tab = idx; scrollY = 0; }, null, true);
         }
 
-        // ‹ ngay ›
+        // ‹ date ›
         string lbl;
         if (tab == 0) lbl = date == DateTime.Today ? "Hôm nay" : date == DateTime.Today.AddDays(-1) ? "Hôm qua" : Fmt.Dow[(int)date.DayOfWeek] + ", " + date.ToString("dd/MM");
         else lbl = date.AddDays(-6).ToString("dd/MM") + " – " + date.ToString("dd/MM");
@@ -475,7 +475,7 @@ class ReportView : Control
         for (int i = 0; i < lines.Length; i++) T(g, lines[i], i == 0 ? fSmallB : fSmall, i == 0 ? Theme.Text : Theme.Muted, x + 11, y + 8 + i * 18);
     }
 
-    // ------------------------------------------------------------------ phan tich AI + linh vat Tic
+    // ------------------------------------------------------------------ AI insights + Tic mascot
     List<string> Wrap(Graphics g, string text, Font f, float maxW)
     {
         var lines = new List<string>(); string cur = "";
@@ -525,20 +525,20 @@ class ReportView : Control
         return y + h + 10;
     }
 
-    // Tic: chiec dong ho bao thuc nho, vien 4 mau giong icon app
+    // Tic: a little alarm clock with the same 4-colour ring as the app icon
     static void DrawMascot(Graphics g, float cx, float cy, float r, Mood mood)
     {
         Color ink = Theme.Hex("#2b2f36");
-        // chan
+        // legs
         using (var pen = new Pen(ink, r * 0.13f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
         {
             g.DrawLine(pen, cx - r * 0.5f, cy + r * 0.8f, cx - r * 0.72f, cy + r * 1.08f);
             g.DrawLine(pen, cx + r * 0.5f, cy + r * 0.8f, cx + r * 0.72f, cy + r * 1.08f);
         }
-        // chuong
+        // bells
         Fill(g, new RectangleF(cx - r * 1.0f, cy - r * 1.05f, r * 0.62f, r * 0.62f), r * 0.31f, Theme.Hex("#f5a524"));
         Fill(g, new RectangleF(cx + r * 0.38f, cy - r * 1.05f, r * 0.62f, r * 0.62f), r * 0.31f, Theme.Hex("#f5a524"));
-        // than + bong
+        // body + shadow
         Fill(g, new RectangleF(cx - r, cy - r + 1.5f, 2 * r, 2 * r), r, Color.FromArgb(28, 0, 0, 0));
         Fill(g, new RectangleF(cx - r, cy - r, 2 * r, 2 * r), r, Color.White);
         float ring = r * 0.17f, rr = r - ring / 2;
@@ -599,7 +599,7 @@ class ReportView : Control
             }
     }
 
-    // ------------------------------------------------------------------ tab Ngay
+    // ------------------------------------------------------------------ Day tab
     float DrawDay(Graphics g, float x0, float cw, float y)
     {
         var d = day;
@@ -615,7 +615,7 @@ class ReportView : Control
         }
         y = DrawAI(g, x0, cw, y, dayAi);
 
-        // ---- tong quan
+        // ---- overview
         float R = narrow ? 46 : 84, ring = narrow ? 11 : 18;
         float cardH = narrow ? 12 + 2 * R + 12 + 2 * 54 + 30 : 222;
         var card = new RectangleF(x0, y, cw, cardH); Card(g, card);
@@ -642,7 +642,7 @@ class ReportView : Control
             if (d.Idle > 60) tip += "\n(+ " + Fmt.Dur(d.Idle) + " để máy mở mà không thao tác)";
             AddHit(new RectangleF(cx - R - 10, cy - R - 10, R * 2 + 20, R * 2 + 20), tip, null);
         }
-        // o thong tin
+        // info tiles
         float rx = narrow ? x0 + 12 : x0 + 236, rw = narrow ? cw - 24 : cw - 236 - 20, tw = (rw - 8) / 2;
         float ty0 = narrow ? cy + R + 12 : y + 20;
         float tstep = narrow ? 54 : 76, tileH = narrow ? 48 : 66;
@@ -671,10 +671,10 @@ class ReportView : Control
         }
         y += cardH + 10;
 
-        // ---- ung dung
+        // ---- apps
         y = DrawApps(g, x0, cw, y, d.Apps, d, ref allApps, "Ứng dụng");
 
-        // ---- cac lan mo may
+        // ---- times the PC was turned on
         int n = d.Periods.Count;
         float pr = narrow ? 50 : 66, ph = 44 + Math.Max(1, n) * pr;
         Card(g, new RectangleF(x0, y, cw, ph));
@@ -787,7 +787,7 @@ class ReportView : Control
         return y + h + 10;
     }
 
-    // ------------------------------------------------------------------ tab Tuan
+    // ------------------------------------------------------------------ Week tab
     float DrawWeek(Graphics g, float x0, float cw, float y)
     {
         var w = week;
